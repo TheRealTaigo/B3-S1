@@ -2,50 +2,33 @@
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.button import Button
-from kivy.graphics import Color, RoundedRectangle
+from kivy.uix.image import Image
+from kivy.uix.popup import Popup
 
+from kivy.graphics.texture import Texture
+from kivy.clock import Clock
+from kivy.animation import Animation
 
-class StyledButton(Button):
+from pathlib import Path
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-        self.background_normal = ""
-        self.background_down = ""
-        self.background_color = (0, 0, 0, 0)
-        self.color = (0.12, 0.12, 0.15, 1)
-        self.font_size = 18
-
-        with self.canvas.before:
-            Color(0.85, 0.88, 0.84, 1)
-            self.button_background = RoundedRectangle(
-                pos=self.pos,
-                size=self.size,
-                radius=[18]
-            )
-
-        self.bind(pos=self.update_background,
-                  size=self.update_background)
-
-    def update_background(self, *args):
-        self.button_background.pos = self.pos
-        self.button_background.size = self.size
+import cv2
+import mediapipe as mp
+import math
 
 
 class PushupPage(BoxLayout):
 
     def __init__(self, **kwargs):
-        super().__init__(
+        super().__init__(orientation="vertical", **kwargs)
+
+        self.start_layout = BoxLayout(
             orientation="vertical",
             padding=25,
-            spacing=15,
-            **kwargs
+            spacing=15
         )
 
-        # Empty space above the title
-        self.add_widget(Label(size_hint=(1, 0.3)))
+        self.start_layout.add_widget(Label(size_hint=(1, 0.3)))
 
-        # Workout title
         self.title = Label(
             text="PUSH-UPS",
             font_size=28,
@@ -53,28 +36,293 @@ class PushupPage(BoxLayout):
             color=(1, 1, 1, 1),
             size_hint=(1, 0.15)
         )
-        self.add_widget(self.title)
+        self.start_layout.add_widget(self.title)
 
-        # Camera placeholder
-        self.camera_placeholder = Label(
-            text="Camera view will appear here",
-            font_size=15,
-            color=(0.7, 0.7, 0.7, 1),
-            size_hint=(1, 0.3)
-        )
-        self.add_widget(self.camera_placeholder)
+        self.start_layout.add_widget(Label(size_hint=(1, 0.3)))
 
-        # Compact start button
-        self.add_widget(Label(size_hint=(1, 0.05)))
-
-        self.start_button = StyledButton(
+        self.start_button = Button(
             text="START WORKOUT",
-            size_hint=(0.65, None),
-            height=52,
-            pos_hint={"center_x": 0.5}
+            font_size=18,
+            size_hint=(0.65, 0.12),
+            pos_hint={"center_x": 0.5},
+            background_normal="",
+            background_color=(0.85, 0.88, 0.84, 1),
+            color=(0.12, 0.12, 0.15, 1)
         )
 
-        self.add_widget(self.start_button)
+        self.start_button.bind(on_press=self.start_workout)
+        self.start_layout.add_widget(self.start_button)
 
-        # Empty space below the button
-        self.add_widget(Label(size_hint=(1, 0.2)))
+        self.start_layout.add_widget(Label(size_hint=(1, 0.2)))
+
+        self.camera_layout = BoxLayout()
+
+        self.camera_image = Image(
+            allow_stretch=True,
+            keep_ratio=True
+        )
+
+        self.camera_layout.add_widget(self.camera_image)
+
+        self.current_feedback = None
+        self.feedback_popup = None
+        self.feedback_candidate = None
+        self.feedback_candidate_frames = 0
+
+        self.add_widget(self.start_layout)
+
+
+    def start_workout(self, instance):
+        self.start_button.disabled = True
+
+        animation = (
+            Animation(
+                background_color=(0.55, 0.65, 0.55, 1),
+                duration=0.12
+            ) +
+            Animation(
+                background_color=(0.85, 0.88, 0.84, 1),
+                duration=0.12
+            )
+        )
+
+        animation.bind(on_complete=self.show_camera)
+        animation.start(self.start_button)
+
+
+    def show_camera(self, animation, button):
+        self.remove_widget(self.start_layout)
+        self.add_widget(self.camera_layout)
+
+        self.open_camera()
+
+
+    def calculate_angle(self, a, b, c):
+        angle = math.degrees(
+            math.atan2(c[1] - b[1], c[0] - b[0]) -
+            math.atan2(a[1] - b[1], a[0] - b[0])
+        )
+
+        angle = abs(angle)
+
+        if angle > 180:
+            angle = 360 - angle
+
+        return angle
+
+
+    def update_feedback(self, message):
+        if message is None:
+            self.feedback_candidate = None
+            self.feedback_candidate_frames = 0
+            self.current_feedback = None
+
+            if self.feedback_popup is not None:
+                self.feedback_popup.dismiss()
+                self.feedback_popup = None
+
+            return
+
+        if message == self.feedback_candidate:
+            self.feedback_candidate_frames += 1
+        else:
+            self.feedback_candidate = message
+            self.feedback_candidate_frames = 1
+
+        if self.feedback_candidate_frames < 30:
+            return
+
+        if message == self.current_feedback:
+            return
+
+        self.current_feedback = message
+
+        if self.feedback_popup is not None:
+            self.feedback_popup.dismiss()
+
+        self.feedback_popup = Popup(
+            title="Workout feedback",
+            content=Label(text=message),
+            size_hint=(0.7, 0.25),
+            auto_dismiss=False,
+            overlay_color=(0, 0, 0, 0)
+        )
+
+        self.feedback_popup.open()
+
+
+    def setup_pose_tracking(self):
+        model_path = Path(__file__).resolve().parents[2] / "models" / "pose_landmarker_lite.task"
+
+        base_options = mp.tasks.BaseOptions
+
+        options = mp.tasks.vision.PoseLandmarkerOptions(
+            base_options=base_options(
+                model_asset_path=str(model_path)
+            ),
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
+            num_poses=1
+        )
+
+        self.pose_landmarker = mp.tasks.vision.PoseLandmarker.create_from_options(options)
+
+
+    def open_camera(self):
+        self.camera = cv2.VideoCapture(0)
+
+        if not self.camera.isOpened():
+            print("Camera kon niet worden geopend")
+            return
+
+        self.setup_pose_tracking()
+
+        self.video_timestamp_ms = 0
+
+        print("Camera en MediaPipe zijn geopend!")
+
+        Clock.schedule_interval(self.update_camera, 1.0 / 30.0)
+
+
+    def crop_frame(self, frame):
+        frame_height, frame_width = frame.shape[:2]
+
+        screen_width = int(self.camera_image.width)
+        screen_height = int(self.camera_image.height)
+
+        if screen_width <= 0 or screen_height <= 0:
+            return frame
+
+        target_ratio = screen_width / screen_height
+        frame_ratio = frame_width / frame_height
+
+        if frame_ratio > target_ratio:
+            new_width = int(frame_height * target_ratio)
+            start_x = (frame_width - new_width) // 2
+            frame = frame[:, start_x:start_x + new_width]
+
+        else:
+            new_height = int(frame_width / target_ratio)
+            start_y = (frame_height - new_height) // 2
+            frame = frame[start_y:start_y + new_height, :]
+
+        return frame
+
+
+    def update_camera(self, dt):
+        success, frame = self.camera.read()
+
+        if not success:
+            return
+
+        frame = cv2.flip(frame, 1)
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+        mp_image = mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=frame
+        )
+
+        self.video_timestamp_ms += 33
+
+        results = self.pose_landmarker.detect_for_video(
+            mp_image,
+            self.video_timestamp_ms
+        )
+
+        if results.pose_landmarks:
+            landmarks = results.pose_landmarks[0]
+
+            if any(
+                landmarks[i].visibility < 0.5
+                for i in [11, 13, 15]
+            ):
+                self.update_feedback("Breng je armen goed in beeld!")
+
+            else:
+                self.update_feedback(None)
+
+                shoulder = (
+                    landmarks[11].x * frame.shape[1],
+                    landmarks[11].y * frame.shape[0]
+                )
+
+                elbow = (
+                    landmarks[13].x * frame.shape[1],
+                    landmarks[13].y * frame.shape[0]
+                )
+
+                wrist = (
+                    landmarks[15].x * frame.shape[1],
+                    landmarks[15].y * frame.shape[0]
+                )
+
+                angle = self.calculate_angle(
+                    shoulder,
+                    elbow,
+                    wrist
+                )
+
+                if angle > 160:
+                    line_color = (0, 255, 0)
+
+                elif angle < 90:
+                    line_color = (0, 255, 0)
+
+                else:
+                    line_color = (255, 0, 0)
+
+                for connection in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
+                    start = landmarks[connection.start]
+                    end = landmarks[connection.end]
+
+                    start_point = (
+                        int(start.x * frame.shape[1]),
+                        int(start.y * frame.shape[0])
+                    )
+
+                    end_point = (
+                        int(end.x * frame.shape[1]),
+                        int(end.y * frame.shape[0])
+                    )
+
+                    cv2.line(
+                        frame,
+                        start_point,
+                        end_point,
+                        line_color,
+                        2
+                    )
+
+                for landmark in landmarks:
+                    x = int(landmark.x * frame.shape[1])
+                    y = int(landmark.y * frame.shape[0])
+
+                    cv2.circle(
+                        frame,
+                        (x, y),
+                        5,
+                        (0, 255, 0),
+                        -1
+                    )
+
+        else:
+            self.update_feedback("Breng je lichaam in beeld!")
+
+        frame = self.crop_frame(frame)
+
+        height, width, channels = frame.shape
+
+        texture = Texture.create(
+            size=(width, height),
+            colorfmt="rgb"
+        )
+
+        texture.blit_buffer(
+            frame.tobytes(),
+            colorfmt="rgb",
+            bufferfmt="ubyte"
+        )
+
+        texture.flip_vertical()
+
+        self.camera_image.texture = texture
