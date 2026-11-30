@@ -16,6 +16,9 @@ import mediapipe as mp
 import math
 
 
+USE_TEST_VIDEO = True
+
+
 class PushupPage(BoxLayout):
 
     def __init__(self, **kwargs):
@@ -68,6 +71,10 @@ class PushupPage(BoxLayout):
         self.feedback_popup = None
         self.feedback_candidate = None
         self.feedback_candidate_frames = 0
+
+        self.last_landmarks = None
+        self.lost_frames = 0
+        self.max_lost_frames = 9
 
         self.add_widget(self.start_layout)
 
@@ -152,26 +159,41 @@ class PushupPage(BoxLayout):
 
 
     def setup_pose_tracking(self):
-        model_path = Path(__file__).resolve().parents[2] / "models" / "pose_landmarker_lite.task"
-
-        base_options = mp.tasks.BaseOptions
+        model_path = (
+            Path(__file__).resolve().parents[2]
+            / "models"
+            / "pose_landmarker_lite.task"
+        )
 
         options = mp.tasks.vision.PoseLandmarkerOptions(
-            base_options=base_options(
+            base_options=mp.tasks.BaseOptions(
                 model_asset_path=str(model_path)
             ),
             running_mode=mp.tasks.vision.RunningMode.VIDEO,
-            num_poses=1
+            num_poses=1,
+            min_pose_detection_confidence=0.4,
+            min_pose_presence_confidence=0.4,
+            min_tracking_confidence=0.4
         )
 
-        self.pose_landmarker = mp.tasks.vision.PoseLandmarker.create_from_options(options)
+        self.pose_landmarker = (
+            mp.tasks.vision.PoseLandmarker.create_from_options(options)
+        )
 
 
     def open_camera(self):
-        self.camera = cv2.VideoCapture(0)
+        if USE_TEST_VIDEO:
+            video_path = (
+                Path(__file__).resolve().parents[2]
+                / "videos"
+                / "correcte_pushups.mp4"
+            )
+            self.camera = cv2.VideoCapture(str(video_path))
+        else:
+            self.camera = cv2.VideoCapture(0)
 
         if not self.camera.isOpened():
-            print("Camera kon niet worden geopend")
+            print("Camera of video kon niet worden geopend")
             return
 
         self.setup_pose_tracking()
@@ -208,8 +230,89 @@ class PushupPage(BoxLayout):
         return frame
 
 
+    def save_landmarks(self, landmarks):
+        self.last_landmarks = [
+            (landmark.x, landmark.y, landmark.visibility)
+            for landmark in landmarks
+        ]
+
+
+    def get_best_arm(self, landmarks):
+        left_arm = [11, 13, 15]
+        right_arm = [12, 14, 16]
+
+        visible_arms = []
+
+        for arm in [left_arm, right_arm]:
+            visibility = [
+                landmarks[index].visibility
+                for index in arm
+            ]
+
+            if all(value >= 0.5 for value in visibility):
+                visible_arms.append((sum(visibility), arm))
+
+        if not visible_arms:
+            return None
+
+        visible_arms.sort(reverse=True)
+
+        return visible_arms[0][1]
+
+
+    def draw_skeleton(self, frame, landmarks):
+        height, width = frame.shape[:2]
+
+        line_color = (0, 255, 0)
+        point_color = (0, 255, 0)
+
+        for connection in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
+            start = landmarks[connection.start]
+            end = landmarks[connection.end]
+
+            if start[2] < 0.35 or end[2] < 0.35:
+                continue
+
+            start_point = (
+                int(start[0] * width),
+                int(start[1] * height)
+            )
+
+            end_point = (
+                int(end[0] * width),
+                int(end[1] * height)
+            )
+
+            cv2.line(
+                frame,
+                start_point,
+                end_point,
+                line_color,
+                2
+            )
+
+        for landmark in landmarks:
+            if landmark[2] < 0.35:
+                continue
+
+            x = int(landmark[0] * width)
+            y = int(landmark[1] * height)
+
+            cv2.circle(
+                frame,
+                (x, y),
+                5,
+                point_color,
+                -1
+            )
+
+
     def update_camera(self, dt):
         success, frame = self.camera.read()
+
+        if not success and USE_TEST_VIDEO:
+            self.camera.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            success, frame = self.camera.read()
 
         if not success:
             return
@@ -232,28 +335,29 @@ class PushupPage(BoxLayout):
         if results.pose_landmarks:
             landmarks = results.pose_landmarks[0]
 
-            if any(
-                landmarks[i].visibility < 0.5
-                for i in [11, 13, 15]
-            ):
-                self.update_feedback("Breng je armen goed in beeld!")
+            self.save_landmarks(landmarks)
+            self.lost_frames = 0
 
+            best_arm = self.get_best_arm(landmarks)
+
+            if best_arm is None:
+                self.update_feedback("Breng je armen goed in beeld!")
             else:
                 self.update_feedback(None)
 
                 shoulder = (
-                    landmarks[11].x * frame.shape[1],
-                    landmarks[11].y * frame.shape[0]
+                    landmarks[best_arm[0]].x * frame.shape[1],
+                    landmarks[best_arm[0]].y * frame.shape[0]
                 )
 
                 elbow = (
-                    landmarks[13].x * frame.shape[1],
-                    landmarks[13].y * frame.shape[0]
+                    landmarks[best_arm[1]].x * frame.shape[1],
+                    landmarks[best_arm[1]].y * frame.shape[0]
                 )
 
                 wrist = (
-                    landmarks[15].x * frame.shape[1],
-                    landmarks[15].y * frame.shape[0]
+                    landmarks[best_arm[2]].x * frame.shape[1],
+                    landmarks[best_arm[2]].y * frame.shape[0]
                 )
 
                 angle = self.calculate_angle(
@@ -262,51 +366,17 @@ class PushupPage(BoxLayout):
                     wrist
                 )
 
-                if angle > 160:
-                    line_color = (0, 255, 0)
-
-                elif angle < 90:
-                    line_color = (0, 255, 0)
-
-                else:
-                    line_color = (255, 0, 0)
-
-                for connection in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
-                    start = landmarks[connection.start]
-                    end = landmarks[connection.end]
-
-                    start_point = (
-                        int(start.x * frame.shape[1]),
-                        int(start.y * frame.shape[0])
-                    )
-
-                    end_point = (
-                        int(end.x * frame.shape[1]),
-                        int(end.y * frame.shape[0])
-                    )
-
-                    cv2.line(
-                        frame,
-                        start_point,
-                        end_point,
-                        line_color,
-                        2
-                    )
-
-                for landmark in landmarks:
-                    x = int(landmark.x * frame.shape[1])
-                    y = int(landmark.y * frame.shape[0])
-
-                    cv2.circle(
-                        frame,
-                        (x, y),
-                        5,
-                        (0, 255, 0),
-                        -1
-                    )
+            self.draw_skeleton(frame, self.last_landmarks)
 
         else:
+            self.lost_frames += 1
             self.update_feedback("Breng je lichaam in beeld!")
+
+            if (
+                self.last_landmarks is not None
+                and self.lost_frames <= self.max_lost_frames
+            ):
+                self.draw_skeleton(frame, self.last_landmarks)
 
         frame = self.crop_frame(frame)
 
