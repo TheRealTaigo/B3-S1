@@ -3,7 +3,11 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.graphics import Color, Rectangle
+from kivy.core.window import Window
 
+from workouts.pushup.pushup_page import PushupPage
+Window.borderless = True
+Window.fullscreen = 'auto'
 
 class Section(BoxLayout):
     def __init__(self, bg_color=(1, 1, 1, 1), **kwargs):
@@ -18,6 +22,29 @@ class Section(BoxLayout):
     def update_rect(self, *args):
         self.bg_rect.pos = self.pos
         self.bg_rect.size = self.size
+
+class PhoneLayout(FloatLayout):
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        # Create the phone-shaped page
+        self.phone = PushupPage(
+            size_hint=(None, None),
+            pos_hint={"center_x": 0.5, "center_y": 0.5}
+        )
+
+        self.add_widget(self.phone)
+
+        # Update phone dimensions when the window area changes
+        self.bind(size=self.update_phone_size)
+
+    def update_phone_size(self, *args):
+        # Keep a 9:16 portrait ratio
+        phone_width = min(self.width, self.height * 9 / 16)
+        phone_height = phone_width * 16 / 9
+
+        self.phone.size = (phone_width, phone_height)
 
 class MainLayout(BoxLayout):
     def __init__(self, **kwargs):
@@ -65,7 +92,8 @@ class MainLayout(BoxLayout):
         )
 
         self.bottom_container = FloatLayout()
-
+        self.phone_layout = PhoneLayout()
+        self.top_section.add_widget(self.phone_layout)
         self.add_widget(self.top_section)
         self.add_widget(self.bottom_section)
 
@@ -91,7 +119,6 @@ class MyApp(App):
     def build(self):
         self.title = "Progress Bar App"
         return MainLayout()
-
 
 if __name__ == "__main__":
     MyApp().run()
