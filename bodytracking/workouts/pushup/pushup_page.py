@@ -1,4 +1,3 @@
-
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.button import Button
@@ -15,9 +14,7 @@ import cv2
 import mediapipe as mp
 import math
 
-
 USE_TEST_VIDEO = True
-
 
 class PushupPage(BoxLayout):
 
@@ -305,7 +302,6 @@ class PushupPage(BoxLayout):
                 point_color,
                 -1
             )
-
 
     def update_camera(self, dt):
         success, frame = self.camera.read()
