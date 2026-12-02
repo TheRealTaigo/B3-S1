@@ -67,8 +67,6 @@ class BackButton(ButtonBehavior, FloatLayout):
         else:
             self.bg_color.rgba = (0.65, 0.65, 0.65, 1)
         
-
-
 class OefeningButton(ButtonBehavior, BoxLayout):
 
     def __init__(self, image_source, title, **kwargs):
@@ -307,9 +305,6 @@ class BadgeDescription(BoxLayout):
 
         self.progress_bar.progress = max(0, min(100, progress))
 
-
-
-
 class Section(BoxLayout):
     def __init__(self, bg_color=(1, 1, 1, 1), **kwargs):
         super().__init__(**kwargs)
@@ -324,6 +319,81 @@ class Section(BoxLayout):
         self.bg_rect.pos = self.pos
         self.bg_rect.size = self.size
 
+
+class CreateAccountPage(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
+        root_layout = FloatLayout(size_hint=(1, 1))
+
+        layout = BoxLayout(
+            orientation='vertical',
+            padding=80,
+            spacing=50
+        )
+
+        TopText = Label(
+            text="Maak account aan",
+            font_size=30,
+            pos_hint={"center_x": 0.5}
+        )
+
+        UserNameText = Label(
+            text="Gebruikersnaam",
+            font_size=20,
+            pos_hint={"center_x": 0.5}
+        )
+        self.UserNameInput = TextInput(
+            hint_text="Voer hier jouw gebruikersnaam in",
+            multiline=False
+        )
+        PasswordText = Label(
+            text="Wachtwoord",
+            font_size=20,
+            pos_hint={"center_x": 0.5}
+        )
+        self.PasswordInput = TextInput(
+            hint_text="Voer hier jouw wachtwoord in",
+            multiline=False
+        )
+
+        CreateAccountButton = Button(
+            text = "Maak account aan",
+            size_hint = (None, None),
+            size = (350,100),
+            pos_hint={
+                "center_x": 0.5
+            }
+        )
+
+        CreateAccountButton.bind(on_press=self.CreateAccount)
+
+        layout.add_widget(TopText)
+        layout.add_widget(UserNameText)
+        layout.add_widget(self.UserNameInput)
+        layout.add_widget(PasswordText)
+        layout.add_widget(self.PasswordInput)
+        layout.add_widget(CreateAccountButton)
+
+        # Terugknop linksboven plaatsen
+        terug = BackButton()
+        terug.pos_hint = {"x": 0.03, "top": 0.98}
+        terug.bind(on_press=self.goBack)
+                        
+        root_layout.add_widget(layout)
+        root_layout.add_widget(terug)
+        self.add_widget(root_layout)
+
+    def CreateAccount(self, instance):
+        UserName = self.UserNameInput.text
+        Password = self.PasswordInput.text
+        print(UserName)
+        print(Password)
+
+
+    def goBack(self,instance):
+        print("Create go back to start page")
 
 
 class MainPage(Screen):
@@ -496,7 +566,6 @@ class TrainingPage(BoxLayout, Screen):
         self.bottom_container.add_widget(self.progress_bar_counter)
         self.bottom_container.add_widget(self.exorcise_counter)
         self.bottom_container.add_widget(self.point_counter)
-
 
 class BadgesPage(BoxLayout, Screen):
 
@@ -757,6 +826,7 @@ class Myapp(App):
         manager.add_widget(TrainingPage(name="train"))
         manager.add_widget(BadgesPage(name="badge"))
         manager.add_widget(SettingsPage(name="settings"))
+        manager.add_widget(CreateAccountPage(name="create"))
 
         manager.current = "main"
 
