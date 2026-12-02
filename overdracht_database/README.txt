@@ -33,4 +33,3 @@ VOOR DE API
 - Wachtwoorden hashen (Argon2id)
 - Parameterized queries (? of @naam), nooit tekst plakken
 - Server-side controleren dat een gebruiker alleen eigen data ziet
-.
