@@ -6,8 +6,10 @@ from kivy.graphics import Color, Rectangle
 from kivy.event import EventDispatcher
 from kivy.properties import NumericProperty
 from kivy.uix.button import Button
+from kivy.metrics import dp
 
-PUNTEN = {"correct": 20, "incorrect": 0}
+PUNTEN = {"correct": 20, "incorrect": 0, "bonus": 5}
+STREAK_START = 5
 
 class Section(BoxLayout):
     def __init__(self, bg_color=(1, 1, 1, 1), **kwargs):
@@ -26,8 +28,9 @@ class Section(BoxLayout):
 class Sessie(EventDispatcher):
     goedgekeurd = NumericProperty(0)
     feedback = NumericProperty(0)
-    doel = NumericProperty(20)
+    doel = NumericProperty(30)
     punten = NumericProperty(0)
+    streak = NumericProperty(0)
 
     def herhaling(self, uitkomst):
         if self.goedgekeurd>= self.doel:
@@ -35,9 +38,14 @@ class Sessie(EventDispatcher):
 
         if uitkomst == "correct":
             self.goedgekeurd += 1
-            self.punten += PUNTEN[uitkomst]
+            self.streak += 1
+            punten = PUNTEN["correct"]
+            if self.streak >= STREAK_START:
+                punten += PUNTEN["bonus"]
+            self.punten += punten
         elif uitkomst == "incorrect":
             self.feedback += 1
+            self.streak = 0
 
 class MainLayout(BoxLayout):
     def __init__(self, **kwargs):
@@ -47,12 +55,21 @@ class MainLayout(BoxLayout):
 
         self.top_section = Section(
             bg_color=(0.15, 0.15, 0.2, 1),
-            size_hint=(1, 0.9),
+            size_hint=(1, 1),
+            orientation="vertical",
+        )
+
+        self.back_button = Button(
+            text="Back",
+            size_hint=(None, None),
+            size=(dp(60), dp(20)),
+            pos_hint={"x": 0.01, "top": 0.98},
         )
 
         self.bottom_section = Section(
-            bg_color=(0.216, 0.208, 0.243, 1),
+            bg_color=(0, 0, 0, 0.3),
             size_hint=(1, 0.1),
+            pos_hint={"x": 0, "y": 0},
         )
 
         self.progress_bar_grey = Section(
@@ -70,7 +87,7 @@ class MainLayout(BoxLayout):
 
         self.progress_bar_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.48},
+            pos_hint={"center_y": 0.5, "center_x": 0.50},
         )
 
         self.exorcise_counter = Label(
@@ -93,7 +110,8 @@ class MainLayout(BoxLayout):
         self.update_counter()
         self.update_points()
         self.update_bar()
-
+        # TEST buttons
+        # ----------------------------------------------------------------------------------
         rij = BoxLayout(size_hint=(1, None), height=60, spacing=10, padding=10)
         for tekst, uitkomst in [("Correct", "correct"),
                                 ("Incorrect", "incorrect"),
@@ -102,12 +120,16 @@ class MainLayout(BoxLayout):
             knop.bind(on_release=lambda _, u=uitkomst: self.sessie.herhaling(u))
             rij.add_widget(knop)
         self.top_section.add_widget(rij)
+        # --------------------------------------------------------------------------------
+
+        self.stack = FloatLayout()
+        self.add_widget(self.stack)
+        self.stack.add_widget(self.top_section)
+        self.stack.add_widget(self.bottom_section)
+        self.stack.add_widget(self.back_button)
+
 
         self.bottom_container = FloatLayout()
-
-        self.add_widget(self.top_section)
-        self.add_widget(self.bottom_section)
-
         self.bottom_section.add_widget(self.bottom_container)
         self.bottom_container.add_widget(self.progress_bar_grey)
         self.progress_bar_grey.add_widget(self.progress_bar_green)
@@ -136,8 +158,8 @@ class MainLayout(BoxLayout):
 class MyApp(App):
     def build(self):
         self.title = "Progress Bar App"
+        self.icon = "icon.png"
         return MainLayout()
-
 
 if __name__ == "__main__":
     MyApp().run()
