@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 from kivy.uix.checkbox import CheckBox
 
 DB_PATH = Path(__file__).resolve().parent / "sportapp.db"
+PUNTEN = {"correct": 20, "incorrect": 0, "bonus": 5}
+STREAK_START = 5
 
 def init_database():
     
