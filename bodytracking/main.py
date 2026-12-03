@@ -21,7 +21,6 @@ Window.fullscreen = False
 
 PUNTEN = {"correct": 20, "incorrect": 0}
 
-
 class Section(BoxLayout):
     def __init__(self, bg_color=(1, 1, 1, 1), **kwargs):
         super().__init__(**kwargs)
@@ -44,8 +43,6 @@ class Sessie(EventDispatcher):
     fouten = DictProperty({})
     klaar = BooleanProperty(False)
 
-    # Wordt aangeroepen door pushup_page na elke herhaling.
-    # uitkomst = "correct" of "incorrect", fout = foutcode (alleen bij "incorrect").
     def herhaling(self, uitkomst, fout=None):
         if self.goedgekeurd >= self.doel:
             return
