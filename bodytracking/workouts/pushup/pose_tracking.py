@@ -34,9 +34,7 @@ class PoseTracker:
             min_tracking_confidence=0.4
         )
 
-        self.pose_landmarker = (
-            mp.tasks.vision.PoseLandmarker.create_from_options(options)
-        )
+        self.pose_landmarker = mp.tasks.vision.PoseLandmarker.create_from_options(options)
 
         self.last_landmarks = None
         self.lost_frames = 0
@@ -55,131 +53,90 @@ class PoseTracker:
 
         return angle
 
-    def to_point(self, landmark, frame):
-        return (landmark.x * frame.shape[1], landmark.y * frame.shape[0])
-
-    def get_angle_from(self, landmarks, indices, frame):
-        if any(landmarks[i].visibility < 0.5 for i in indices):
-            return None
-
-        a, b, c = (self.to_point(landmarks[i], frame) for i in indices)
-        return self.calculate_angle(a, b, c)
-
-    def save_landmarks(self, landmarks):
-        self.last_landmarks = [
-            (landmark.x, landmark.y, landmark.visibility)
-            for landmark in landmarks
-        ]
-
-    def get_best_arm(self, landmarks):
-        left_arm = [11, 13, 15]
-        right_arm = [12, 14, 16]
-
-        best_arm = None
-        best_visibility = 0
-
-        for arm in [left_arm, right_arm]:
-
-            visibility = sum(
-                landmarks[index].visibility
-                for index in arm
-            )
-
-            if all(
-                landmarks[index].visibility >= 0.5
-                for index in arm
-            ):
-                if visibility > best_visibility:
-                    best_visibility = visibility
-                    best_arm = arm
-
-        return best_arm
-
-    def draw_skeleton(self, frame, landmarks):
+    def process_frame(self, frame, timestamp_ms):
         height, width = frame.shape[:2]
 
-        for connection in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
-            start = landmarks[connection.start]
-            end = landmarks[connection.end]
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
+        results = self.pose_landmarker.detect_for_video(mp_image, timestamp_ms)
 
-            if start[2] < 0.35 or end[2] < 0.35:
-                continue
-
-            start_point = (
-                int(start[0] * width),
-                int(start[1] * height)
-            )
-
-            end_point = (
-                int(end[0] * width),
-                int(end[1] * height)
-            )
-
-            cv2.line(
-                frame,
-                start_point,
-                end_point,
-                (0, 255, 0),
-                2
-            )
-
-        for landmark in landmarks:
-
-            if landmark[2] < 0.35:
-                continue
-
-            x = int(landmark[0] * width)
-            y = int(landmark[1] * height)
-
-            cv2.circle(
-                frame,
-                (x, y),
-                5,
-                (0, 255, 0),
-                -1
-            )
-
-    def process_frame(self, frame, timestamp_ms):
-        mp_image = mp.Image(
-            image_format=mp.ImageFormat.SRGB,
-            data=frame
-        )
-
-        results = self.pose_landmarker.detect_for_video(
-            mp_image,
-            timestamp_ms
-        )
+        result = PoseResult()
 
         if results.pose_landmarks:
-
             landmarks = results.pose_landmarks[0]
 
-            self.save_landmarks(landmarks)
+            self.last_landmarks = [
+                (punt.x, punt.y, punt.visibility) for punt in landmarks
+            ]
             self.lost_frames = 0
+            result.has_pose = True
 
-            arm = self.get_best_arm(landmarks)
-            elbow_angle = None
-            body_angle = None
+            beste_score = 0
 
-            if arm is not None:
-                elbow_angle = self.get_angle_from(landmarks, arm, frame)
+            for arm in ([11, 13, 15], [12, 14, 16]):
+                score = sum(landmarks[i].visibility for i in arm)
+                goed_zichtbaar = all(landmarks[i].visibility >= 0.5 for i in arm)
 
-                body = [11, 23, 27] if arm[0] == 11 else [12, 24, 28]
-                body_angle = self.get_angle_from(landmarks, body, frame)
+                if goed_zichtbaar and score > beste_score:
+                    beste_score = score
+                    result.arm = arm
 
-            self.draw_skeleton(frame, self.last_landmarks)
+            if result.arm is not None:
+                schouder, elleboog, pols = (landmarks[i] for i in result.arm)
 
-            return PoseResult(True, arm, elbow_angle, body_angle)
+                result.elbow_angle = self.calculate_angle(
+                    (schouder.x * width, schouder.y * height),
+                    (elleboog.x * width, elleboog.y * height),
+                    (pols.x * width, pols.y * height)
+                )
 
-        self.lost_frames += 1
+                if result.arm[0] == 11:
+                    lijn = [11, 23, 27]
+                else:
+                    lijn = [12, 24, 28]
 
-        if (
-            self.last_landmarks is not None
-            and self.lost_frames <= self.max_lost_frames
-        ):
-            self.draw_skeleton(frame, self.last_landmarks)
+                if all(landmarks[i].visibility >= 0.5 for i in lijn):
+                    a, b, c = (landmarks[i] for i in lijn)
 
-        return PoseResult()
+                    result.body_angle = self.calculate_angle(
+                        (a.x * width, a.y * height),
+                        (b.x * width, b.y * height),
+                        (c.x * width, c.y * height)
+                    )
+
+        else:
+            self.lost_frames += 1
+
+        # Teken het skelet (ook nog even als de pose net wegvalt)
+        if self.last_landmarks is not None and self.lost_frames <= self.max_lost_frames:
+
+            for verbinding in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
+                begin = self.last_landmarks[verbinding.start]
+                eind = self.last_landmarks[verbinding.end]
+
+                if begin[2] < 0.35 or eind[2] < 0.35:
+                    continue
+
+                cv2.line(
+                    frame,
+                    (int(begin[0] * width), int(begin[1] * height)),
+                    (int(eind[0] * width), int(eind[1] * height)),
+                    (0, 255, 0),
+                    2
+                )
+
+            for punt in self.last_landmarks:
+                if punt[2] < 0.35:
+                    continue
+
+                cv2.circle(
+                    frame,
+                    (int(punt[0] * width), int(punt[1] * height)),
+                    5,
+                    (0, 255, 0),
+                    -1
+                )
+
+        return result
 
     def close(self):
         self.pose_landmarker.close()
