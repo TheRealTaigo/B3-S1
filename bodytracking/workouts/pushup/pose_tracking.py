@@ -1,9 +1,17 @@
-
 from pathlib import Path
+from dataclasses import dataclass
 import math
 
 import cv2
 import mediapipe as mp
+
+
+@dataclass
+class PoseResult:
+    has_pose: bool = False
+    arm: list = None
+    elbow_angle: float = None
+    body_angle: float = None
 
 
 class PoseTracker:
@@ -47,6 +55,16 @@ class PoseTracker:
 
         return angle
 
+    def to_point(self, landmark, frame):
+        return (landmark.x * frame.shape[1], landmark.y * frame.shape[0])
+
+    def get_angle_from(self, landmarks, indices, frame):
+        if any(landmarks[i].visibility < 0.5 for i in indices):
+            return None
+
+        a, b, c = (self.to_point(landmarks[i], frame) for i in indices)
+        return self.calculate_angle(a, b, c)
+
     def save_landmarks(self, landmarks):
         self.last_landmarks = [
             (landmark.x, landmark.y, landmark.visibility)
@@ -57,29 +75,28 @@ class PoseTracker:
         left_arm = [11, 13, 15]
         right_arm = [12, 14, 16]
 
-        visible_arms = []
+        best_arm = None
+        best_visibility = 0
 
         for arm in [left_arm, right_arm]:
-            visibility = [
+
+            visibility = sum(
                 landmarks[index].visibility
                 for index in arm
-            ]
+            )
 
-            if all(value >= 0.5 for value in visibility):
-                visible_arms.append((sum(visibility), arm))
+            if all(
+                landmarks[index].visibility >= 0.5
+                for index in arm
+            ):
+                if visibility > best_visibility:
+                    best_visibility = visibility
+                    best_arm = arm
 
-        if not visible_arms:
-            return None
-
-        visible_arms.sort(reverse=True)
-
-        return visible_arms[0][1]
+        return best_arm
 
     def draw_skeleton(self, frame, landmarks):
         height, width = frame.shape[:2]
-
-        line_color = (0, 255, 0)
-        point_color = (0, 255, 0)
 
         for connection in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
             start = landmarks[connection.start]
@@ -102,11 +119,12 @@ class PoseTracker:
                 frame,
                 start_point,
                 end_point,
-                line_color,
+                (0, 255, 0),
                 2
             )
 
         for landmark in landmarks:
+
             if landmark[2] < 0.35:
                 continue
 
@@ -117,7 +135,7 @@ class PoseTracker:
                 frame,
                 (x, y),
                 5,
-                point_color,
+                (0, 255, 0),
                 -1
             )
 
@@ -132,42 +150,26 @@ class PoseTracker:
             timestamp_ms
         )
 
-        best_arm = None
-        angle = None
-
         if results.pose_landmarks:
+
             landmarks = results.pose_landmarks[0]
 
             self.save_landmarks(landmarks)
             self.lost_frames = 0
 
-            best_arm = self.get_best_arm(landmarks)
+            arm = self.get_best_arm(landmarks)
+            elbow_angle = None
+            body_angle = None
 
-            if best_arm is not None:
-                shoulder = (
-                    landmarks[best_arm[0]].x * frame.shape[1],
-                    landmarks[best_arm[0]].y * frame.shape[0]
-                )
+            if arm is not None:
+                elbow_angle = self.get_angle_from(landmarks, arm, frame)
 
-                elbow = (
-                    landmarks[best_arm[1]].x * frame.shape[1],
-                    landmarks[best_arm[1]].y * frame.shape[0]
-                )
-
-                wrist = (
-                    landmarks[best_arm[2]].x * frame.shape[1],
-                    landmarks[best_arm[2]].y * frame.shape[0]
-                )
-
-                angle = self.calculate_angle(
-                    shoulder,
-                    elbow,
-                    wrist
-                )
+                body = [11, 23, 27] if arm[0] == 11 else [12, 24, 28]
+                body_angle = self.get_angle_from(landmarks, body, frame)
 
             self.draw_skeleton(frame, self.last_landmarks)
 
-            return True, best_arm, angle
+            return PoseResult(True, arm, elbow_angle, body_angle)
 
         self.lost_frames += 1
 
@@ -177,7 +179,7 @@ class PoseTracker:
         ):
             self.draw_skeleton(frame, self.last_landmarks)
 
-        return False, None, None
+        return PoseResult()
 
     def close(self):
         self.pose_landmarker.close()

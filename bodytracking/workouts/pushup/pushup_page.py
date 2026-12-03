@@ -1,21 +1,39 @@
+from pathlib import Path
+
+import cv2
+
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.image import Image
 from kivy.uix.popup import Popup
-
 from kivy.graphics.texture import Texture
 from kivy.clock import Clock
 from kivy.animation import Animation
 
-from pathlib import Path
+from .pose_tracking import PoseTracker
 
-import cv2
+TOP_ANGLE = 145
+BOTTOM_ANGLE = 100
+ATTEMPT_ANGLE = 125
+BODY_MIN_ANGLE = 158
 
-from workouts.pushup.pose_tracking import PoseTracker
+ERROR_NOT_DEEP = "not_deep_enough"
+ERROR_BODY_LINE = "body_not_straight"
 
+ERROR_PRIORITY = [ERROR_NOT_DEEP, ERROR_BODY_LINE]
 
-USE_TEST_VIDEO = False
+FEEDBACK_TEXTS = {
+    ERROR_NOT_DEEP: "Ga dieper naar beneden!",
+    ERROR_BODY_LINE: "Houd je lichaam in één rechte lijn!",
+}
+
+ERROR_LABELS = {
+    ERROR_NOT_DEEP: "Niet diep genoeg",
+    ERROR_BODY_LINE: "Lichaam niet in een rechte lijn",
+}
+
+USE_TEST_VIDEO = True
 
 
 class PushupPage(BoxLayout):
@@ -23,41 +41,58 @@ class PushupPage(BoxLayout):
     def __init__(self, **kwargs):
         super().__init__(orientation="vertical", **kwargs)
 
+        self.sessie = None
+
+        self.rep_active = False
+        self.min_elbow_angle = 180
+        self.rep_errors = set()
+
+        self.popup = None
+        self.popup_timer = None
+
+        self.camera = None
+        self.pose_tracker = None
+        self.camera_event = None
+
+        self.feedback_counter = 0
+        self.last_feedback = None
+
+        self.timestamp = 0
+
+        self.video_path = (
+            Path(__file__).resolve().parents[2]
+            / "videos"
+            / "correcte_pushups.mp4"
+        )
+
         self.start_layout = BoxLayout(
             orientation="vertical",
-            padding=25,
-            spacing=15
+            spacing=20,
+            padding=30
         )
 
-        self.start_layout.add_widget(Label(size_hint=(1, 0.3)))
-
-        self.title = Label(
-            text="PUSH-UPS",
-            font_size=28,
-            bold=True,
-            color=(1, 1, 1, 1),
-            size_hint=(1, 0.15)
+        self.title_label = Label(
+            text="Push-up training",
+            font_size="32sp"
         )
-        self.start_layout.add_widget(self.title)
-
-        self.start_layout.add_widget(Label(size_hint=(1, 0.3)))
 
         self.start_button = Button(
-            text="START WORKOUT",
-            font_size=18,
-            size_hint=(0.65, 0.12),
-            pos_hint={"center_x": 0.5},
-            background_normal="",
-            background_color=(0.85, 0.88, 0.84, 1),
-            color=(0.12, 0.12, 0.15, 1)
+            text="Start training",
+            size_hint=(1, 0.25)
         )
 
-        self.start_button.bind(on_press=self.start_workout)
+        self.start_button.bind(
+            on_press=self.start_workout
+        )
+
+        self.start_layout.add_widget(self.title_label)
         self.start_layout.add_widget(self.start_button)
 
-        self.start_layout.add_widget(Label(size_hint=(1, 0.2)))
+        self.add_widget(self.start_layout)
 
-        self.camera_layout = BoxLayout()
+        self.camera_layout = BoxLayout(
+            orientation="vertical"
+        )
 
         self.camera_image = Image(
             allow_stretch=True,
@@ -66,160 +101,231 @@ class PushupPage(BoxLayout):
 
         self.camera_layout.add_widget(self.camera_image)
 
-        self.current_feedback = None
-        self.feedback_popup = None
-        self.feedback_candidate = None
-        self.feedback_candidate_frames = 0
-
-        self.camera = None
-        self.pose_tracker = None
-        self.camera_event = None
-
-        self.add_widget(self.start_layout)
-
     def start_workout(self, instance):
-        self.start_button.disabled = True
 
-        animation = (
-            Animation(
-                background_color=(0.55, 0.65, 0.55, 1),
-                duration=0.12
-            ) +
-            Animation(
-                background_color=(0.85, 0.88, 0.84, 1),
-                duration=0.12
-            )
+        animation = Animation(
+            opacity=0,
+            duration=0.5
         )
 
         animation.bind(on_complete=self.show_camera)
-        animation.start(self.start_button)
-    def show_camera(self, animation, button):
-        self.remove_widget(self.start_layout)
+        animation.start(self.start_layout)
+
+    def show_camera(self, animation, widget):
+
+        self.clear_widgets()
+
+        self.camera_layout.opacity = 0
         self.add_widget(self.camera_layout)
 
+        Animation(
+            opacity=1,
+            duration=0.5
+        ).start(self.camera_layout)
+
         self.open_camera()
+
     def open_camera(self):
+
         if USE_TEST_VIDEO:
-            video_path = (
-                Path(__file__).resolve().parents[2]
-                / "videos"
-                / "correcte_pushups.mp4"
-            )
-            self.camera = cv2.VideoCapture(str(video_path))
+
+            if not self.video_path.exists():
+                print("Testvideo niet gevonden!")
+                return
+
+            self.camera = cv2.VideoCapture(str(self.video_path))
+
         else:
             self.camera = cv2.VideoCapture(0)
 
         if not self.camera.isOpened():
-            print("Camera of video kon niet worden geopend")
+            print("Camera kon niet worden geopend!")
             return
 
-        self.pose_tracker = PoseTracker()
-        self.video_timestamp_ms = 0
+        print("Camera geopend!")
 
-        print("Camera en MediaPipe zijn geopend!")
+        self.pose_tracker = PoseTracker()
+        self.timestamp = 0
 
         self.camera_event = Clock.schedule_interval(
             self.update_camera,
-            1.0 / 30.0
+            1 / 30
         )
 
-    def update_feedback(self, message):
-        if message is None:
-            self.feedback_candidate = None
-            self.feedback_candidate_frames = 0
-            self.current_feedback = None
+    def reset_rep(self):
+        self.rep_active = False
+        self.min_elbow_angle = 180
+        self.rep_errors = set()
 
-            if self.feedback_popup is not None:
-                self.feedback_popup.dismiss()
-                self.feedback_popup = None
+    def check_pushup(self, elbow_angle, body_angle):
 
+        if elbow_angle is None:
             return
 
-        if message == self.feedback_candidate:
-            self.feedback_candidate_frames += 1
+        if not self.rep_active:
+            if elbow_angle < TOP_ANGLE:
+                self.rep_active = True
+                self.min_elbow_angle = elbow_angle
+                self.rep_errors = set()
+            return
+
+        self.min_elbow_angle = min(self.min_elbow_angle, elbow_angle)
+
+        if body_angle is not None and body_angle < BODY_MIN_ANGLE:
+            self.rep_errors.add(ERROR_BODY_LINE)
+
+        if elbow_angle >= TOP_ANGLE:
+            self.finish_rep()
+
+    def finish_rep(self):
+
+        errors = set(self.rep_errors)
+
+        if self.min_elbow_angle > BOTTOM_ANGLE:
+            if self.min_elbow_angle < ATTEMPT_ANGLE:
+                errors.add(ERROR_NOT_DEEP)
+            else:
+                self.reset_rep()
+                return
+
+        if errors:
+            main_error = next(e for e in ERROR_PRIORITY if e in errors)
+
+            if self.sessie is not None:
+                self.sessie.herhaling("incorrect", main_error)
+
+            self.show_feedback_popup(FEEDBACK_TEXTS[main_error])
+
         else:
-            self.feedback_candidate = message
-            self.feedback_candidate_frames = 1
+            if self.sessie is not None:
+                self.sessie.herhaling("correct")
 
-        if self.feedback_candidate_frames < 30:
+        self.reset_rep()
+
+    def update_feedback(self, feedback):
+
+        if feedback is None:
+            self.feedback_counter = 0
+            self.last_feedback = None
             return
 
-        if message == self.current_feedback:
+        if feedback != self.last_feedback:
+            self.last_feedback = feedback
+            self.feedback_counter = 0
+
+        self.feedback_counter += 1
+
+        if self.feedback_counter >= 30:
+            self.show_feedback_popup(feedback)
+            self.feedback_counter = 0
+
+    def show_feedback_popup(self, text):
+
+        if self.popup is not None:
             return
 
-        self.current_feedback = message
-
-        if self.feedback_popup is not None:
-            self.feedback_popup.dismiss()
-
-        self.feedback_popup = Popup(
-            title="Workout feedback",
-            content=Label(text=message),
-            size_hint=(0.7, 0.25),
-            auto_dismiss=False,
-            overlay_color=(0, 0, 0, 0)
+        self.popup = Popup(
+            title="Let op!",
+            content=Label(text=text),
+            size_hint=(0.7, 0.3),
+            on_dismiss=self.popup_closed
         )
 
-        self.feedback_popup.open()
+        self.popup.open()
+        self.popup_timer = Clock.schedule_once(self.close_popup, 2.5)
+
+    def close_popup(self, dt=0):
+        if self.popup is not None:
+            self.popup.dismiss()
+
+    def popup_closed(self, instance):
+        self.popup = None
+
+        if self.popup_timer is not None:
+            self.popup_timer.cancel()
+            self.popup_timer = None
 
     def crop_frame(self, frame):
+
         frame_height, frame_width = frame.shape[:2]
 
-        screen_width = int(self.camera_image.width)
-        screen_height = int(self.camera_image.height)
+        image_width = self.camera_image.width
+        image_height = self.camera_image.height
 
-        if screen_width <= 0 or screen_height <= 0:
+        if image_width <= 0 or image_height <= 0:
             return frame
 
-        target_ratio = screen_width / screen_height
+        image_ratio = image_width / image_height
         frame_ratio = frame_width / frame_height
 
-        if frame_ratio > target_ratio:
-            new_width = int(frame_height * target_ratio)
+        if frame_ratio > image_ratio:
+
+            new_width = int(frame_height * image_ratio)
             start_x = (frame_width - new_width) // 2
-            frame = frame[:, start_x:start_x + new_width]
+
+            frame = frame[
+                :,
+                start_x:start_x + new_width
+            ]
 
         else:
-            new_height = int(frame_width / target_ratio)
+
+            new_height = int(frame_width / image_ratio)
             start_y = (frame_height - new_height) // 2
-            frame = frame[start_y:start_y + new_height, :]
+
+            frame = frame[
+                start_y:start_y + new_height,
+                :
+            ]
 
         return frame
 
     def update_camera(self, dt):
-        success, frame = self.camera.read()
 
-        if not success and USE_TEST_VIDEO:
-            self.camera.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            success, frame = self.camera.read()
-
-        if not success:
+        if self.camera is None:
             return
 
-        frame = cv2.flip(frame, 1)
+        success, frame = self.camera.read()
+
+        if not success:
+
+            if USE_TEST_VIDEO:
+                self.camera.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                self.reset_rep()
+                return
+
+            print("Kan geen camerabeeld lezen!")
+            return
+
+        if not USE_TEST_VIDEO:
+            frame = cv2.flip(frame, 1)
+
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-        self.video_timestamp_ms += max(1, int(dt * 1000))
+        self.timestamp += int(dt * 1000)
 
-        has_pose, best_arm, angle = self.pose_tracker.process_frame(
+        result = self.pose_tracker.process_frame(
             frame,
-            self.video_timestamp_ms
+            self.timestamp
         )
+        print(result.elbow_angle, result.body_angle)
 
-        if has_pose:
-            if best_arm is None:
+        if result.has_pose:
+
+            if result.arm is None:
                 self.update_feedback("Breng je armen goed in beeld!")
+
             else:
                 self.update_feedback(None)
+                self.check_pushup(result.elbow_angle, result.body_angle)
+
         else:
             self.update_feedback("Breng je lichaam in beeld!")
 
         frame = self.crop_frame(frame)
 
-        height, width, channels = frame.shape
-
         texture = Texture.create(
-            size=(width, height),
+            size=(frame.shape[1], frame.shape[0]),
             colorfmt="rgb"
         )
 
@@ -230,10 +336,10 @@ class PushupPage(BoxLayout):
         )
 
         texture.flip_vertical()
-
         self.camera_image.texture = texture
 
     def stop_camera(self):
+
         if self.camera_event is not None:
             self.camera_event.cancel()
             self.camera_event = None
@@ -245,3 +351,7 @@ class PushupPage(BoxLayout):
         if self.pose_tracker is not None:
             self.pose_tracker.close()
             self.pose_tracker = None
+
+        self.close_popup()
+
+        print("Camera en tracking gestopt!")
