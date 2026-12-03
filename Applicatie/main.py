@@ -610,7 +610,13 @@ class LoginPage(Screen):
             root_layout.add_widget(terug)
             
             self.add_widget(root_layout)
-            
+
+    def Login(self,instance):
+        print(self.UserNameInput.text)
+        print(self.PasswordInput.text)
+    def goBack(self, instance):
+        print("Create go back to start page")
+
 class MainPage(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -852,22 +858,6 @@ class Sessie(EventDispatcher):
     doel = NumericProperty(30)
     punten = NumericProperty(0)
     streak = NumericProperty(0)
-
-    def herhaling(self, uitkomst):
-        if self.goedgekeurd>= self.doel:
-            return
-
-        if uitkomst == "correct":
-            self.goedgekeurd += 1
-            self.streak += 1
-            punten = PUNTEN["correct"]
-            if self.streak >= STREAK_START:
-                punten += PUNTEN["bonus"]
-            self.punten += punten
-        elif uitkomst == "incorrect":
-            self.feedback += 1
-            self.streak = 0
-
 class BadgesPage(BoxLayout, Screen):
 
     def __init__(self, **kwargs):
