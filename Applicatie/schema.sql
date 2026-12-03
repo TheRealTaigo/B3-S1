@@ -1,18 +1,18 @@
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE oefening (
+CREATE TABLE IF NOT EXISTS oefening (
   oefening_id TEXT PRIMARY KEY,
   naam        TEXT NOT NULL,
   instructie  TEXT
 );
 
-CREATE TABLE badge (
+CREATE TABLE IF NOT EXISTS badge (
   badge_id   TEXT PRIMARY KEY,
   naam       TEXT NOT NULL,
   regel_code TEXT
 );
 
-CREATE TABLE gebruiker (
+CREATE TABLE IF NOT EXISTS gebruiker (
   account_code    TEXT PRIMARY KEY,
   gebruikersnaam  TEXT NOT NULL UNIQUE,
   wachtwoord_hash TEXT NOT NULL,
@@ -20,12 +20,12 @@ CREATE TABLE gebruiker (
   aangemaakt_op   TEXT NOT NULL
 );
 
-CREATE TABLE ouderaccount (
+CREATE TABLE IF NOT EXISTS ouderaccount (
   account_code TEXT PRIMARY KEY,
   FOREIGN KEY (account_code) REFERENCES gebruiker(account_code) ON DELETE CASCADE
 );
 
-CREATE TABLE oudertoestemming (
+CREATE TABLE IF NOT EXISTS oudertoestemming (
   account_code        TEXT PRIMARY KEY,
   status              TEXT NOT NULL DEFAULT 'in_afwachting'
                       CHECK (status IN ('in_afwachting','bevestigd','ingetrokken')),
@@ -35,7 +35,7 @@ CREATE TABLE oudertoestemming (
   FOREIGN KEY (ouder_account_code) REFERENCES ouderaccount(account_code)
 );
 
-CREATE TABLE voltooide_oefening (
+CREATE TABLE IF NOT EXISTS voltooide_oefening (
   voltooiing_id      TEXT PRIMARY KEY,
   account_code       TEXT NOT NULL,
   oefening_id        TEXT NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE voltooide_oefening (
   FOREIGN KEY (oefening_id)  REFERENCES oefening(oefening_id)
 );
 
-CREATE TABLE gebruiker_badge (
+CREATE TABLE IF NOT EXISTS gebruiker_badge (
   account_code TEXT NOT NULL,
   badge_id     TEXT NOT NULL,
   behaald_op   TEXT NOT NULL,
@@ -56,7 +56,7 @@ CREATE TABLE gebruiker_badge (
   FOREIGN KEY (badge_id)     REFERENCES badge(badge_id)
 );
 
-CREATE TABLE abonnement (
+CREATE TABLE IF NOT EXISTS abonnement (
   abonnement_id INTEGER PRIMARY KEY AUTOINCREMENT,
   account_code  TEXT NOT NULL,
   gestart_op    TEXT NOT NULL,
@@ -65,5 +65,5 @@ CREATE TABLE abonnement (
   FOREIGN KEY (account_code) REFERENCES gebruiker(account_code) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX een_actief_abonnement
+CREATE UNIQUE INDEX IF NOT EXISTS een_actief_abonnement
   ON abonnement(account_code) WHERE eindigt_op IS NULL;
