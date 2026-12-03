@@ -17,6 +17,49 @@ from kivy.uix.widget import Widget
 from kivy.metrics import dp
 from kivy.uix.switch import Switch
 
+#Connectie met SQL lite. start
+import sqlite3
+import uuid
+import hashlib
+import secrets
+
+from pathlib import Path
+from datetime import datetime, timezone
+from kivy.uix.checkbox import CheckBox
+
+DB_PATH = Path(__file__).resolve().parent / "sportapp.db"
+
+def init_database():
+    
+
+    connection = sqlite3.connect(DB_PATH)
+
+    try:
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+#Connectie met SQL lite. end
+
+def hash_password(password):
+
+    salt = secrets.token_bytes(16)
+
+    iterations = 600000
+
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        iterations
+    )
+
+    # Hash, salt en instellingen samen opslaan
+    return f"pbkdf2_sha256${iterations}${salt.hex()}${password_hash.hex()}"
+
 
 class BackButton(ButtonBehavior, FloatLayout):
 
@@ -320,80 +363,179 @@ class Section(BoxLayout):
         self.bg_rect.size = self.size
 
 
+
 class CreateAccountPage(Screen):
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
         root_layout = FloatLayout(size_hint=(1, 1))
 
         layout = BoxLayout(
             orientation='vertical',
-            padding=80,
-            spacing=50
+            padding=40,
+            spacing=15
         )
 
         TopText = Label(
             text="Maak account aan",
-            font_size=30,
-            pos_hint={"center_x": 0.5}
+            font_size=30
         )
 
         UserNameText = Label(
             text="Gebruikersnaam",
-            font_size=20,
-            pos_hint={"center_x": 0.5}
+            font_size=20
         )
+
         self.UserNameInput = TextInput(
             hint_text="Voer hier jouw gebruikersnaam in",
             multiline=False
         )
+
         PasswordText = Label(
             text="Wachtwoord",
-            font_size=20,
-            pos_hint={"center_x": 0.5}
+            font_size=20
         )
+
         self.PasswordInput = TextInput(
             hint_text="Voer hier jouw wachtwoord in",
-            multiline=False
+            multiline=False,
+            password=True
         )
+
+        # Controleren of gebruiker jonger is dan 16
+        AgeLayout = BoxLayout(
+            orientation='horizontal',
+            size_hint_y=None,
+            height=40
+        )
+
+        AgeText = Label(
+            text="Ik ben jonger dan 16"
+        )
+
+        self.Under16Input = CheckBox(
+            active=False
+        )
+
+        AgeLayout.add_widget(AgeText)
+        AgeLayout.add_widget(self.Under16Input)
 
         CreateAccountButton = Button(
-            text = "Maak account aan",
-            size_hint = (None, None),
-            size = (350,100),
-            pos_hint={
-                "center_x": 0.5
-            }
+            text="Maak account aan",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
         )
 
-        CreateAccountButton.bind(on_press=self.CreateAccount)
+        self.message = Label(
+            text="",
+            font_size=16
+        )
+
+        CreateAccountButton.bind(
+            on_press=self.CreateAccount
+        )
 
         layout.add_widget(TopText)
         layout.add_widget(UserNameText)
         layout.add_widget(self.UserNameInput)
         layout.add_widget(PasswordText)
         layout.add_widget(self.PasswordInput)
+        layout.add_widget(AgeLayout)
         layout.add_widget(CreateAccountButton)
+        layout.add_widget(self.message)
 
-        # Terugknop linksboven plaatsen
+        # Terugknop
         terug = BackButton()
         terug.pos_hint = {"x": 0.03, "top": 0.98}
         terug.bind(on_press=self.goBack)
-                        
+
         root_layout.add_widget(layout)
         root_layout.add_widget(terug)
+
         self.add_widget(root_layout)
 
     def CreateAccount(self, instance):
-        UserName = self.UserNameInput.text
+
+        # Gegevens ophalen uit Kivy
+        UserName = self.UserNameInput.text.strip()
         Password = self.PasswordInput.text
-        print(UserName)
-        print(Password)
 
+        Under16 = 1 if self.Under16Input.active else 0
 
-    def goBack(self,instance):
+        # Controleren of alles ingevuld is
+        if not UserName or not Password:
+            self.message.text = "Vul alle velden in!"
+            return
+
+        if len(Password) < 8:
+            self.message.text = "Wachtwoord moet minimaal 8 tekens bevatten!"
+            return
+
+        # Uniek accountnummer genereren
+        AccountCode = str(uuid.uuid4())
+
+        # Datum en tijd ophalen
+        CreatedAt = datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        )
+
+        # Wachtwoord hashen
+        PasswordHash = hash_password(Password)
+
+        # Verbinding maken met SQLite
+        connection = sqlite3.connect(DB_PATH)
+
+        try:
+
+            connection.execute("PRAGMA foreign_keys = ON")
+
+            connection.execute("""
+                INSERT INTO gebruiker (
+                    account_code,
+                    gebruikersnaam,
+                    wachtwoord_hash,
+                    onder_16,
+                    aangemaakt_op
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                AccountCode,
+                UserName,
+                PasswordHash,
+                Under16,
+                CreatedAt
+            ))
+
+            connection.commit()
+
+            self.message.text = "Account succesvol aangemaakt!"
+
+            # Invoervelden leegmaken
+            self.UserNameInput.text = ""
+            self.PasswordInput.text = ""
+
+        except sqlite3.IntegrityError:
+
+            connection.rollback()
+
+            self.message.text = "Deze gebruikersnaam bestaat al!"
+
+        except sqlite3.Error as error:
+
+            connection.rollback()
+
+            print("Database error:", error)
+
+            self.message.text = "Er is iets misgegaan bij het opslaan!"
+
+        finally:
+            connection.close()
+
+    def goBack(self, instance):
         print("Create go back to start page")
+
 
 
 class MainPage(Screen):
@@ -819,6 +961,8 @@ class Myapp(App):
 
         Window.size = (300, 600)
 
+        init_database()
+
         manager = ScreenManager()
 
         manager.add_widget(MainPage(name="main"))
@@ -828,7 +972,7 @@ class Myapp(App):
         manager.add_widget(SettingsPage(name="settings"))
         manager.add_widget(CreateAccountPage(name="create"))
 
-        manager.current = "main"
+        manager.current = "create"
 
         return manager
 
