@@ -31,7 +31,7 @@ ERROR_LABELS = {
     ERROR_BODY_LINE: "Lichaam niet in een rechte lijn",
 }
 
-USE_TEST_VIDEO = True
+USE_TEST_VIDEO = False
 
 
 class PushupPage(BoxLayout):
