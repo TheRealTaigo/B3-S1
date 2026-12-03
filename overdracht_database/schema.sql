@@ -1,6 +1,6 @@
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE oefening (
+CREATE TABLE IF NOT EXISTS oefening (
   oefening_id TEXT PRIMARY KEY,
   naam        TEXT NOT NULL,
   instructie  TEXT
@@ -12,7 +12,7 @@ CREATE TABLE badge (
   regel_code TEXT
 );
 
-CREATE TABLE gebruiker (
+CREATE TABLE IF NOT EXISTS gebruiker (
   account_code    TEXT PRIMARY KEY,
   gebruikersnaam  TEXT NOT NULL UNIQUE,
   wachtwoord_hash TEXT NOT NULL,
