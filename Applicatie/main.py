@@ -1072,122 +1072,12 @@ class TrainingPage(Screen):
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
 
-class BadgesPage(BoxLayout, Screen):
+        self.top_section.clear_widgets()
 
-    def __init__(self, **kwargs):
-        super().__init__(orientation="vertical", **kwargs)
-
-        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
-        root_layout = FloatLayout(size_hint=(1, 1))
-
-        layout = BoxLayout(
-            orientation='vertical',
-            spacing=80
-        )
-
-        TitleText = Label(
-            text="Badges",
-            font_size=30,
-            pos_hint={"center_x": 0.5}
-        )
-
-        # Badge 1
-        badge1 = BadgeButton(
-            image_source="Images/Test.jpg",
-            title="Test",
-            pos_hint={"center_x": 0.5}
-        )
-
-        badge1.badge_name = "Eerste stappen"
-        badge1.badge_description = "Je hebt je eerste stappen gezet!"
-        badge1.badge_percentage = 80
-
-        # Badge 2
-        badge2 = BadgeButton(
-            image_source="Images/Test.jpg",
-            title="Test",
-            pos_hint={"center_x": 0.5}
-        )
-
-        badge2.badge_name = "Verzamelaar"
-        badge2.badge_description = "Verzamel 50 verschillende badges."
-        badge2.badge_percentage = 40
-
-        # Badge 3
-        badge3 = BadgeButton(
-            image_source="Images/Test.jpg",
-            title="Test",
-            pos_hint={"center_x": 0.5}
-        )
-
-        badge3.badge_name = "Expert"
-        badge3.badge_description = "Voltooi alle beschikbare opdrachten."
-        badge3.badge_percentage = 100
-
-        # Koppel de buttons aan de click-functie
-        badge1.bind(on_release=self.Buttonclick)
-        badge2.bind(on_release=self.Buttonclick)
-        badge3.bind(on_release=self.Buttonclick)
-
-        # Badge row
-        badgeRow1 = BadgeRow(
-            badge1=badge1,
-            badge2=badge2,
-            badge3=badge3
-        )
-
-        # Eenmalig de beschrijving aanmaken
-        self.Badgedescriptie = BadgeDescription(
-            badge_name="Selecteer een badge",
-            description="Klik op een badge om de beschrijving te bekijken.",
-            progress=0
-        )
-
-        # Widgets toevoegen aan layout
-        layout.add_widget(TitleText)
-        layout.add_widget(badgeRow1)
-        layout.add_widget(self.Badgedescriptie)
-
-        # Terugknop linksboven plaatsen
-        terug = BackButton()
-        terug.pos_hint = {"x": 0.03, "top": 0.98}
-        terug.bind(on_press=self.goBack)
-        
-        root_layout.add_widget(layout)
-        root_layout.add_widget(terug)
-        self.add_widget(root_layout)
-
-    # Wordt uitgevoerd wanneer een badge wordt aangeklikt
-    def Buttonclick(self, badge_button):
-
-        self.Badgedescriptie.update_badge(
-            badge_name=badge_button.badge_name,
-            description=badge_button.badge_description,
-            progress=badge_button.badge_percentage
-        )
-    def goBack(self,instance):
-            self.manager.current = "main"
-
-class SettingsPage(BoxLayout, Screen):
-
-    def __init__(
-        self,
-        audio_feedback=True,
-        text_feedback=False,
-        **kwargs
-    ):
-        super().__init__(**kwargs)
-
-        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
-        root_layout = FloatLayout(size_hint=(1, 1))
-
-        # Main settings panel (blijft op dezelfde plek)
-        layout = BoxLayout(
+        summary_layout = BoxLayout(
             orientation="vertical",
-            padding=28,
-            spacing=10,
-            size_hint=(1, 1),
-            pos_hint={"x": 0, "y": 0}
+            padding=30,
+            spacing=20
         )
 
         # --------------------------------------------------
