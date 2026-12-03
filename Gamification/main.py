@@ -6,6 +6,7 @@ from kivy.graphics import Color, Rectangle
 from kivy.event import EventDispatcher
 from kivy.properties import NumericProperty
 from kivy.uix.button import Button
+from kivy.metrics import dp
 
 PUNTEN = {"correct": 20, "incorrect": 0, "bonus": 5}
 STREAK_START = 5
@@ -58,6 +59,13 @@ class MainLayout(BoxLayout):
             orientation="vertical",
         )
 
+        self.back_button = Button(
+            text="Back",
+            size_hint=(None, None),
+            size=(dp(60), dp(20)),
+            pos_hint={"x": 0.01, "top": 0.98},
+        )
+
         self.bottom_section = Section(
             bg_color=(0, 0, 0, 0.3),
             size_hint=(1, 0.1),
@@ -79,7 +87,7 @@ class MainLayout(BoxLayout):
 
         self.progress_bar_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.48},
+            pos_hint={"center_y": 0.5, "center_x": 0.50},
         )
 
         self.exorcise_counter = Label(
@@ -112,15 +120,16 @@ class MainLayout(BoxLayout):
             knop.bind(on_release=lambda _, u=uitkomst: self.sessie.herhaling(u))
             rij.add_widget(knop)
         self.top_section.add_widget(rij)
-        # ----------------------------------------------------------------------------------
-
-        self.bottom_container = FloatLayout()
+        # --------------------------------------------------------------------------------
 
         self.stack = FloatLayout()
         self.add_widget(self.stack)
         self.stack.add_widget(self.top_section)
         self.stack.add_widget(self.bottom_section)
+        self.stack.add_widget(self.back_button)
 
+
+        self.bottom_container = FloatLayout()
         self.bottom_section.add_widget(self.bottom_container)
         self.bottom_container.add_widget(self.progress_bar_grey)
         self.progress_bar_grey.add_widget(self.progress_bar_green)
@@ -151,7 +160,6 @@ class MyApp(App):
         self.title = "Progress Bar App"
         self.icon = "icon.png"
         return MainLayout()
-
 
 if __name__ == "__main__":
     MyApp().run()
