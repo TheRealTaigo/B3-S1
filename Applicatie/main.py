@@ -27,19 +27,32 @@ from pathlib import Path
 from datetime import datetime, timezone
 from kivy.uix.checkbox import CheckBox
 
-DB_PATH = Path(__file__).resolve().parent / "sportapp.db"
+# Locatie van de bestanden bepalen
+BASE_DIR = Path(__file__).resolve().parent
+
+DB_PATH = BASE_DIR / "app.db"
+SQL_PATH = BASE_DIR / "schema.sql"
 PUNTEN = {"correct": 20, "incorrect": 0, "bonus": 5}
 STREAK_START = 5
 
 def init_database():
     
-
     connection = sqlite3.connect(DB_PATH)
 
     try:
+        # Foreign keys inschakelen
         connection.execute("PRAGMA foreign_keys = ON")
 
+        # SQL-bestand inlezen
+        with open(SQL_PATH, "r", encoding="utf-8") as file:
+            sql_script = file.read()
+
+        # SQL-code uitvoeren
+        connection.executescript(sql_script)
+
         connection.commit()
+
+        print("Database succesvol geïnitialiseerd!")
 
     finally:
         connection.close()
@@ -535,6 +548,66 @@ class CreateAccountPage(Screen):
 
     def goBack(self, instance):
         print("Create go back to start page")
+
+class LoginPage(Screen):
+    def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+
+            root_layout = FloatLayout(size_hint=(1, 1))
+
+            layout = BoxLayout(
+                orientation='vertical',
+                padding=(50,70,50,70),
+                spacing=20
+            )
+            TopText = Label(
+                text="Inloggen",
+                font_size=30
+            )
+
+            UserNameText = Label(
+                text="Gebruikersnaam",
+                font_size=20
+            )
+
+            self.UserNameInput = TextInput(
+                hint_text="Voer hier jouw gebruikersnaam in",
+                multiline=False
+            )
+
+            PasswordText = Label(
+                text="Wachtwoord",
+                font_size=20
+            )
+
+            self.PasswordInput = TextInput(
+                hint_text="Voer hier jouw wachtwoord in",
+                multiline=False,
+                password=True
+            )
+
+            LoginButton = Button(
+                text="Log in",
+                size_hint=(None, None),
+                size=(350, 100),
+                pos_hint={"center_x": 0.5}
+            )
+
+            layout.add_widget(TopText)
+            layout.add_widget(UserNameText)
+            layout.add_widget(self.UserNameInput)
+            layout.add_widget(PasswordText)
+            layout.add_widget(self.PasswordInput)
+            layout.add_widget(LoginButton)
+
+            # Terugknop
+            terug = BackButton()
+            terug.pos_hint = {"x": 0.03, "top": 0.98}
+
+            root_layout.add_widget(layout)
+            root_layout.add_widget(terug)
+
+            self.add_widget(root_layout)
 
 class MainPage(Screen):
     def __init__(self, **kwargs):
@@ -1053,6 +1126,7 @@ class Myapp(App):
         manager.add_widget(BadgesPage(name="badge"))
         manager.add_widget(SettingsPage(name="settings"))
         manager.add_widget(CreateAccountPage(name="create"))
+        manager.add_widget(LoginPage(name="login"))
 
         manager.current = "main"
 
