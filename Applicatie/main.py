@@ -675,6 +675,8 @@ class TrainingPage(BoxLayout, Screen):
             pos_hint={"x": 0.01, "top": 0.98},
         )
 
+        self.back_button.bind(on_press=self.go_Back)
+
         self.bottom_section = Section(
             bg_color=(0, 0, 0, 0.3),
             size_hint=(1, 0.1),
@@ -745,6 +747,9 @@ class TrainingPage(BoxLayout, Screen):
         self.bottom_container.add_widget(self.progress_bar_counter)
         self.bottom_container.add_widget(self.exorcise_counter)
         self.bottom_container.add_widget(self.point_counter)
+
+    def go_Back(self, instance):
+        self.manager.current = "select"
 
     def update_bar(self, *args):
         s = self.sessie
