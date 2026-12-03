@@ -106,7 +106,6 @@ class PoseTracker:
         else:
             self.lost_frames += 1
 
-        # Teken het skelet (ook nog even als de pose net wegvalt)
         if self.last_landmarks is not None and self.lost_frames <= self.max_lost_frames:
 
             for verbinding in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:

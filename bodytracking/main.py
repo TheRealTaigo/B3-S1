@@ -1,5 +1,4 @@
 from kivy.app import App
-from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
@@ -45,6 +44,8 @@ class Sessie(EventDispatcher):
     fouten = DictProperty({})
     klaar = BooleanProperty(False)
 
+    # Wordt aangeroepen door pushup_page na elke herhaling.
+    # uitkomst = "correct" of "incorrect", fout = foutcode (alleen bij "incorrect").
     def herhaling(self, uitkomst, fout=None):
         if self.goedgekeurd >= self.doel:
             return
@@ -63,61 +64,6 @@ class Sessie(EventDispatcher):
                 self.laatste_fout = fout
                 self.fouten[fout] = self.fouten.get(fout, 0) + 1
 
-    def reset(self):
-        self.goedgekeurd = 0
-        self.feedback = 0
-        self.punten = 0
-        self.laatste_fout = ""
-        self.fouten = {}
-        self.klaar = False
-
-
-class EindScherm(BoxLayout):
-    def __init__(self, sessie, on_restart, **kwargs):
-        super().__init__(orientation="vertical", padding=40, spacing=15, **kwargs)
-
-        totaal = sessie.goedgekeurd + sessie.feedback
-        nauwkeurigheid = int(sessie.goedgekeurd / totaal * 100) if totaal else 0
-
-        self.add_widget(Label(
-            text="Training voltooid!",
-            font_size="36sp",
-            size_hint=(1, 0.2)
-        ))
-
-        self.add_widget(Label(
-            text=f"+{sessie.punten} XP",
-            font_size="48sp",
-            size_hint=(1, 0.2)
-        ))
-
-        self.add_widget(Label(
-            text=f"Correct: {sessie.goedgekeurd} van {totaal} herhalingen ({nauwkeurigheid}%)",
-            font_size="20sp",
-            size_hint=(1, 0.1)
-        ))
-
-        if sessie.fouten:
-            regels = [
-                f"{aantal}x  {ERROR_LABELS.get(code, code)}"
-                for code, aantal in sorted(
-                    sessie.fouten.items(), key=lambda item: item[1], reverse=True
-                )
-            ]
-            tekst = "Dit ging fout:\n" + "\n".join(regels)
-        else:
-            tekst = "Geen fouten, goed gedaan!"
-
-        self.add_widget(Label(
-            text=tekst,
-            font_size="20sp",
-            size_hint=(1, 0.3)
-        ))
-
-        knop = Button(text="Opnieuw trainen", size_hint=(1, 0.15))
-        knop.bind(on_press=on_restart)
-        self.add_widget(knop)
-
 
 class MainLayout(BoxLayout):
     def __init__(self, **kwargs):
@@ -133,9 +79,9 @@ class MainLayout(BoxLayout):
         self.progress_bar_grey = Section(bg_color=(0.827, 0.855, 0.851, 1), size_hint=(None, None), orientation="horizontal")
         self.progress_bar_green = Section(bg_color=(0.1, 0.6, 0.1, 1), size_hint=(None, 1), width=0)
 
-        self.progress_bar_counter = Label(text="81%", size_hint=(None, None))
-        self.exorcise_counter = Label(text="16/20", size_hint=(None, None))
-        self.point_counter = Label(text="240pt", size_hint=(None, None))
+        self.progress_bar_counter = Label(text="0%", size_hint=(None, None))
+        self.exorcise_counter = Label(text="0/20", size_hint=(None, None))
+        self.point_counter = Label(text="0 pt", size_hint=(None, None))
 
         self.pushup_page = PushupPage()
         self.pushup_page.sessie = self.sessie
@@ -153,80 +99,98 @@ class MainLayout(BoxLayout):
         self.bottom_container.add_widget(self.point_counter)
 
         self.sessie.bind(
-            goedgekeurd=self.update_counter,
-            doel=self.update_counter,
-            punten=self.update_points
+            goedgekeurd=self.update_scherm,
+            doel=self.update_scherm,
+            punten=self.update_scherm,
+            klaar=self.show_summary
         )
 
-        self.sessie.bind(
-            goedgekeurd=self.update_bar,
-            doel=self.update_bar
-        )
+        self.bottom_section.bind(size=self.update_scherm)
 
-        self.sessie.bind(klaar=self.on_klaar)
+        self.update_scherm()
 
-        self.progress_bar_grey.bind(width=self.update_bar)
-        self.bottom_section.bind(size=self.update_bottom_layout)
+    # Werkt de hele onderbalk bij: indeling, voortgangsbalk, teller en punten.
+    def update_scherm(self, *args):
+        s = self.sessie
+        breedte = self.bottom_section.width
+        hoogte = self.bottom_section.height
 
-        self.update_counter()
-        self.update_points()
-        self.update_bar()
+        self.bottom_container.width = breedte
 
-        self.update_bottom_layout()
-
-    def update_bottom_layout(self, *args):
-        screen_width = self.bottom_section.width
-
-        self.bottom_container.width = screen_width
-
-        self.progress_bar_grey.width = screen_width * 0.4
-        self.progress_bar_grey.height = self.bottom_section.height * 0.2
+        self.progress_bar_grey.width = breedte * 0.4
+        self.progress_bar_grey.height = hoogte * 0.2
         self.progress_bar_grey.pos_hint = {"center_x": 0.25, "center_y": 0.5}
 
-        self.progress_bar_counter.size = (screen_width * 0.15, self.bottom_section.height * 0.5)
-        self.exorcise_counter.size = (screen_width * 0.15, self.bottom_section.height * 0.5)
-        self.point_counter.size = (screen_width * 0.15, self.bottom_section.height * 0.5)
+        for label in (self.progress_bar_counter, self.exorcise_counter, self.point_counter):
+            label.size = (breedte * 0.15, hoogte * 0.5)
+            label.font_size = hoogte * 0.35
 
         self.progress_bar_counter.pos_hint = {"center_x": 0.48, "center_y": 0.5}
         self.exorcise_counter.pos_hint = {"center_x": 0.7, "center_y": 0.5}
         self.point_counter.pos_hint = {"center_x": 0.9, "center_y": 0.5}
 
-        self.progress_bar_counter.font_size = self.bottom_section.height * 0.35
-        self.exorcise_counter.font_size = self.bottom_section.height * 0.35
-        self.point_counter.font_size = self.bottom_section.height * 0.35
-
-        self.update_bar()
-
-    def update_bar(self, *args):
-        s = self.sessie
-
         voortgang = min(1, s.goedgekeurd / s.doel) if s.doel else 0
 
         self.progress_bar_green.width = self.progress_bar_grey.width * voortgang
         self.progress_bar_counter.text = f"{int(voortgang * 100)}%"
-
-    def update_counter(self, *args):
-        s = self.sessie
         self.exorcise_counter.text = f"{s.goedgekeurd}/{s.doel}"
+        self.point_counter.text = f"{s.punten} pt"
 
-    def update_points(self, *args):
-        self.point_counter.text = f"{self.sessie.punten} pt"
+    # Wordt aangeroepen als sessie.klaar verandert. Alleen bij True tonen we het eindscherm.
+    def show_summary(self, instance, waarde):
+        if not waarde:
+            return
 
-    def on_klaar(self, instance, waarde):
-        if waarde:
-            Clock.schedule_once(self.show_summary, 0.5)
+        s = self.sessie
 
-    def show_summary(self, dt):
         self.pushup_page.stop_camera()
         self.top_section.clear_widgets()
-        self.top_section.add_widget(EindScherm(self.sessie, self.restart))
+
+        totaal = s.goedgekeurd + s.feedback
+        nauwkeurigheid = int(s.goedgekeurd / totaal * 100) if totaal else 0
+
+        if s.fouten:
+            regels = [
+                f"{aantal}x  {ERROR_LABELS.get(code, code)}"
+                for code, aantal in sorted(
+                    s.fouten.items(), key=lambda item: item[1], reverse=True
+                )
+            ]
+            fouten_tekst = "Dit ging fout:\n" + "\n".join(regels)
+        else:
+            fouten_tekst = "Geen fouten, goed gedaan!"
+
+        eind = BoxLayout(orientation="vertical", padding=40, spacing=15)
+
+        eind.add_widget(Label(text="Training voltooid!", font_size="36sp", size_hint=(1, 0.2)))
+        eind.add_widget(Label(text=f"+{s.punten} XP", font_size="48sp", size_hint=(1, 0.2)))
+        eind.add_widget(Label(
+            text=f"Correct: {s.goedgekeurd} van {totaal} herhalingen ({nauwkeurigheid}%)",
+            font_size="20sp",
+            size_hint=(1, 0.1)
+        ))
+        eind.add_widget(Label(text=fouten_tekst, font_size="20sp", size_hint=(1, 0.3)))
+
+        knop = Button(text="Opnieuw trainen", size_hint=(1, 0.15))
+        knop.bind(on_press=self.restart)
+        eind.add_widget(knop)
+
+        self.top_section.add_widget(eind)
 
     def restart(self, *args):
-        self.sessie.reset()
+        s = self.sessie
+
+        s.goedgekeurd = 0
+        s.feedback = 0
+        s.punten = 0
+        s.laatste_fout = ""
+        s.fouten = {}
+        s.klaar = False
+
         self.top_section.clear_widgets()
 
         self.pushup_page = PushupPage()
-        self.pushup_page.sessie = self.sessie
+        self.pushup_page.sessie = s
         self.top_section.add_widget(self.pushup_page)
 
 
