@@ -1,4 +1,5 @@
-from kivy.app import App, EventDispatcher
+import cv2
+from kivy.app import App
 from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
@@ -89,7 +90,7 @@ class BackButton(ButtonBehavior, FloatLayout):
 
         self.size_hint = (None, None)
         self.size = (dp(40), dp(36))
-        self.pos_hint = {0: 0}
+        self.pos_hint = {"x": 0, "y": 0}
 
         # Button text
         self.label = Label(
@@ -305,7 +306,7 @@ class BadgeDescription(BoxLayout):
             font_size=22,
             color=(1, 1, 1, 1),
             size_hint_y=None,
-            height=-110
+            height=dp(30)
         )
         self.add_widget(self.name_label)
 
@@ -1068,105 +1069,117 @@ class TrainingPage(Screen):
         self.update_bar()
 
     def on_leave(self, *args):
-
+        # Stop de camera zodra de trainingspagina wordt verlaten.
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
 
-        self.top_section.clear_widgets()
 
-        summary_layout = BoxLayout(
+class BadgesPage(Screen):
+    """Eenvoudige badgepagina; de bestaande badge-widgets kunnen hier later in."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        layout = BoxLayout(
             orientation="vertical",
-            padding=30,
-            spacing=20
+            padding=dp(30),
+            spacing=dp(20)
         )
 
-        # --------------------------------------------------
-        # Title
-        # --------------------------------------------------
+        title = Label(
+            text="Badges",
+            font_size=dp(30),
+            size_hint_y=None,
+            height=dp(50)
+        )
+
+        # Placeholder totdat de badgegegevens aan de database gekoppeld zijn.
+        description = Label(
+            text="Hier komen de behaalde badges te staan.",
+            halign="center",
+            valign="middle"
+        )
+
+        back_button = Button(
+            text="Terug",
+            size_hint_y=None,
+            height=dp(45)
+        )
+        back_button.bind(on_release=self.goBack)
+
+        layout.add_widget(title)
+        layout.add_widget(description)
+        layout.add_widget(back_button)
+        self.add_widget(layout)
+
+    def goBack(self, instance):
+        self.manager.current = "main"
+
+
+class SettingsPage(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        root_layout = FloatLayout()
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=dp(30),
+            spacing=dp(15)
+        )
+
         title = Label(
             text="[b]Instellingen[/b]",
             markup=True,
             font_size=dp(27),
             size_hint_y=None,
-            height=dp(42)
+            height=dp(45)
         )
         layout.add_widget(title)
 
-        # --------------------------------------------------
-        # Feedback title
-        # --------------------------------------------------
         feedback_title = Label(
             text="[b]Feedback[/b]",
             markup=True,
-            font_size=dp(16),
-            halign="left",
+            font_size=dp(18),
             size_hint_y=None,
-            height=dp(22)
-        )
-        feedback_title.bind(
-            size=lambda instance, size:
-                setattr(instance, "text_size", size)
+            height=dp(30)
         )
         layout.add_widget(feedback_title)
 
-        # --------------------------------------------------
-        # Audio feedback switch
-        # --------------------------------------------------
         audio_layout = BoxLayout(
             orientation="horizontal",
-            spacing=dp(5),
             size_hint_y=None,
-            height=dp(22)
+            height=dp(40)
         )
-        audio_label = Label(
-            text="Audio",
-            font_size=dp(12),
-            halign="left"
-        )
+        audio_layout.add_widget(Label(text="Audio"))
         self.audio_switch = Switch(
-            active=audio_feedback,
+            active=False,
             size_hint=(None, None),
-            size=(dp(42), dp(24))
+            size=(dp(50), dp(30))
         )
-        audio_layout.add_widget(audio_label)
         audio_layout.add_widget(self.audio_switch)
         layout.add_widget(audio_layout)
 
-        # --------------------------------------------------
-        # Text feedback switch
-        # --------------------------------------------------
         text_layout = BoxLayout(
             orientation="horizontal",
-            spacing=dp(5),
             size_hint_y=None,
-            height=dp(22)
+            height=dp(40)
         )
-        text_label = Label(
-            text="Text",
-            font_size=dp(12),
-            halign="left"
-        )
+        text_layout.add_widget(Label(text="Tekst"))
         self.text_switch = Switch(
-            active=text_feedback,
+            active=False,
             size_hint=(None, None),
-            size=(dp(42), dp(24))
+            size=(dp(50), dp(30))
         )
-        text_layout.add_widget(text_label)
         text_layout.add_widget(self.text_switch)
         layout.add_widget(text_layout)
 
-        # --------------------------------------------------
-        # Empty space
-        # --------------------------------------------------
-        layout.add_widget(Widget(size_hint_y=1))
+        # Duw de actieknoppen naar de onderkant van de pagina.
+        layout.add_widget(Widget())
 
-        # --------------------------------------------------
-        # Buttons onderaan
-        # --------------------------------------------------
         logout_button = Button(
             text="Uitloggen",
             size_hint_y=None,
-            height=dp(34)
+            height=dp(40)
         )
         logout_button.bind(on_release=self.logout)
         layout.add_widget(logout_button)
@@ -1174,7 +1187,7 @@ class TrainingPage(Screen):
         reset_button = Button(
             text="Progressie resetten",
             size_hint_y=None,
-            height=dp(34)
+            height=dp(40)
         )
         reset_button.bind(on_release=self.reset_progress)
         layout.add_widget(reset_button)
@@ -1182,29 +1195,31 @@ class TrainingPage(Screen):
         delete_button = Button(
             text="Account verwijderen",
             size_hint_y=None,
-            height=dp(34)
+            height=dp(40)
         )
         delete_button.bind(on_release=self.delete_account)
         layout.add_widget(delete_button)
 
-        # Terugknop linksboven plaatsen
-        terug = BackButton()
-        terug.pos_hint = {"x": 0.03, "top": 0.98}
-        terug.bind(on_press=self.goBack)
+        back_button = BackButton()
+        back_button.pos_hint = {"x": 0.03, "top": 0.98}
+        back_button.bind(on_press=self.goBack)
 
         root_layout.add_widget(layout)
-        root_layout.add_widget(terug)
+        root_layout.add_widget(back_button)
         self.add_widget(root_layout)
 
-    def logout(self,instance):
+    def logout(self, instance):
         print("Log out")
-    def reset_progress(self,instance):
-        print("Reset progress")
-    def delete_account(self,instance):
-        print("delete_account")
 
-    def goBack(self,instance):
+    def reset_progress(self, instance):
+        print("Reset progress")
+
+    def delete_account(self, instance):
+        print("Delete account")
+
+    def goBack(self, instance):
         self.manager.current = "main"
+
 
 class Myapp(App):
     def build(self):
