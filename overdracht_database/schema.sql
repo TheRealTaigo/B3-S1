@@ -65,5 +65,5 @@ CREATE TABLE abonnement (
   FOREIGN KEY (account_code) REFERENCES gebruiker(account_code) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX een_actief_abonnement
+CREATE UNIQUE INDEX IF NOT EXISTS een_actief_abonnement
   ON abonnement(account_code) WHERE eindigt_op IS NULL;
