@@ -16,7 +16,14 @@ from kivy.properties import NumericProperty
 from kivy.uix.widget import Widget
 from kivy.metrics import dp
 from kivy.uix.switch import Switch
-
+from kivy.event import EventDispatcher
+from kivy.properties import (
+    NumericProperty,
+    StringProperty,
+    DictProperty,
+    BooleanProperty
+)
+from workouts.pushup.pushup_page import PushupPage, ERROR_LABELS
 #Connectie met SQL lite. start
 import sqlite3
 import uuid
@@ -738,126 +745,333 @@ class SelectPage(Screen):
 
     def goBack(self,instance):
                 self.manager.current = "main"
+PUNTEN = {
+    "correct": 20,
+    "incorrect": 0,
+    "bonus": 5
+}
 
-class TrainingPage(BoxLayout, Screen):
+STREAK_START = 3
+
+
+class Sessie(EventDispatcher):
+
+    goedgekeurd = NumericProperty(0)
+    feedback = NumericProperty(0)
+    doel = NumericProperty(20)
+    punten = NumericProperty(0)
+    streak = NumericProperty(0)
+
+    laatste_fout = StringProperty("")
+    fouten = DictProperty({})
+    klaar = BooleanProperty(False)
+
+    def herhaling(self, uitkomst, fout=None):
+
+        if self.klaar:
+            return
+
+        if self.goedgekeurd >= self.doel:
+            return
+
+        if uitkomst == "correct":
+
+            self.goedgekeurd += 1
+            self.streak += 1
+
+            punten = PUNTEN["correct"]
+
+            if self.streak >= STREAK_START:
+                punten += PUNTEN["bonus"]
+
+            self.punten += punten
+
+            if self.goedgekeurd >= self.doel:
+                self.klaar = True
+
+        elif uitkomst == "incorrect":
+
+            self.feedback += 1
+            self.streak = 0
+
+            if fout is not None:
+                self.laatste_fout = fout
+
+                self.fouten[fout] = (
+                    self.fouten.get(fout, 0) + 1
+                )
+
+class TrainingPage(Screen):
+
     def __init__(self, **kwargs):
-        super().__init__(orientation="vertical", **kwargs)
+        super().__init__(**kwargs)
 
         self.sessie = Sessie()
+
+        self.pushup_page = None
+
+        # Hoofdscherm
+        self.stack = FloatLayout()
 
         self.top_section = Section(
             bg_color=(0.15, 0.15, 0.2, 1),
             size_hint=(1, 1),
-            orientation="vertical",
+            pos_hint={"x": 0, "y": 0},
+            orientation="vertical"
         )
 
+        self.stack.add_widget(self.top_section)
+
+        # Onderste balk
+        self.bottom_section = Section(
+            bg_color=(0, 0, 0, 0.3),
+            size_hint=(1, None),
+            height=dp(72),
+            pos_hint={"x": 0, "y": 0}
+        )
+
+        self.stack.add_widget(self.bottom_section)
+
+        # Terugknop
         self.back_button = Button(
             text="Back",
             size_hint=(None, None),
-            size=(dp(60), dp(20)),
-            pos_hint={"x": 0.01, "top": 0.98},
+            size=(dp(60), dp(35)),
+            pos_hint={"x": 0.01, "top": 0.98}
         )
 
-        self.back_button.bind(on_press=self.go_Back)
+        self.back_button.bind(
+            on_press=self.go_Back
+        )
 
-        self.bottom_section = Section(
-            bg_color=(0, 0, 0, 0.3),
-            size_hint=(1, 0.1),
-            pos_hint={"x": 0, "y": 0},
+        self.stack.add_widget(self.back_button)
+
+        self.add_widget(self.stack)
+
+        # Progressbar
+        self.bottom_container = FloatLayout()
+
+        self.bottom_section.add_widget(
+            self.bottom_container
         )
 
         self.progress_bar_grey = Section(
             bg_color=(0.827, 0.855, 0.851, 1),
             size_hint=(0.4, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.25},
-            orientation="horizontal",
+            pos_hint={
+                "center_y": 0.5,
+                "center_x": 0.25
+            },
+            orientation="horizontal"
         )
 
         self.progress_bar_green = Section(
             bg_color=(0.1, 0.6, 0.1, 1),
             size_hint=(None, 1),
-            width=0,
+            width=0
+        )
+
+        self.progress_bar_grey.add_widget(
+            self.progress_bar_green
         )
 
         self.progress_bar_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.50},
+            pos_hint={
+                "center_y": 0.5,
+                "center_x": 0.50
+            }
         )
 
         self.exorcise_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.7},
+            pos_hint={
+                "center_y": 0.5,
+                "center_x": 0.7
+            }
         )
 
         self.point_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.5, "center_x": 0.9},
+            pos_hint={
+                "center_y": 0.5,
+                "center_x": 0.9
+            }
         )
+
+        self.bottom_container.add_widget(
+            self.progress_bar_grey
+        )
+
+        self.bottom_container.add_widget(
+            self.progress_bar_counter
+        )
+
+        self.bottom_container.add_widget(
+            self.exorcise_counter
+        )
+
+        self.bottom_container.add_widget(
+            self.point_counter
+        )
+
+        # Updates koppelen
+        self.sessie.bind(
+            goedgekeurd=self.update_counter,
+            doel=self.update_counter,
+            punten=self.update_points
+        )
+
+        self.sessie.bind(
+            goedgekeurd=self.update_bar,
+            doel=self.update_bar
+        )
+
+        self.sessie.bind(
+            klaar=self.show_summary
+        )
+
+        self.progress_bar_grey.bind(
+            width=self.update_bar
+        )
+
+        self.update_counter()
+        self.update_points()
+        self.update_bar()
+
+        # Pushup tracker aanmaken
+        self.start_pushup_page()
+
+    def start_pushup_page(self):
+
+        self.pushup_page = PushupPage()
+
+        self.pushup_page.sessie = self.sessie
+
+        self.top_section.add_widget(
+            self.pushup_page
+        )
+
+    def update_bar(self, *args):
+
+        s = self.sessie
+
+        voortgang = (
+            min(1, s.goedgekeurd / s.doel)
+            if s.doel else 0
+        )
+
+        self.progress_bar_green.width = (
+            self.progress_bar_grey.width * voortgang
+        )
+
+        self.progress_bar_counter.text = (
+            f"{int(voortgang * 100)}%"
+        )
+
+    def update_counter(self, *args):
+
+        s = self.sessie
+
+        self.exorcise_counter.text = (
+            f"{s.goedgekeurd}/{s.doel}"
+        )
+
+    def update_points(self, *args):
+
+        self.point_counter.text = (
+            f"{self.sessie.punten} pt"
+        )
+
+    def show_summary(self, *args):
+
+        if not self.sessie.klaar:
+            return
+
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
+        self.top_section.clear_widgets()
+
+        summary_layout = BoxLayout(
+            orientation="vertical",
+            padding=30,
+            spacing=20
+        )
+
+        title = Label(
+            text="Training voltooid!",
+            font_size=32
+        )
+
+        reps = Label(
+            text=f"Correcte push-ups: {self.sessie.goedgekeurd}"
+        )
+
+        points = Label(
+            text=f"Behaalde punten: {self.sessie.punten}"
+        )
+
+        back_button = Button(
+            text="Terug naar oefeningen",
+            size_hint=(1, 0.2)
+        )
+
+        back_button.bind(
+            on_press=self.go_Back
+        )
+
+        summary_layout.add_widget(title)
+        summary_layout.add_widget(reps)
+        summary_layout.add_widget(points)
+        summary_layout.add_widget(back_button)
+
+        self.top_section.add_widget(
+            summary_layout
+        )
+
+    def go_Back(self, instance):
+
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
+        self.manager.current = "select"
+
+    def nieuwe_training(self):
+
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
+        self.sessie = Sessie()
 
         self.sessie.bind(
             goedgekeurd=self.update_counter,
             doel=self.update_counter,
             punten=self.update_points
         )
-        self.sessie.bind(goedgekeurd=self.update_bar, doel=self.update_bar)
-        self.progress_bar_grey.bind(width=self.update_bar)
+
+        self.sessie.bind(
+            goedgekeurd=self.update_bar,
+            doel=self.update_bar
+        )
+
+        self.sessie.bind(
+            klaar=self.show_summary
+        )
+
+        self.top_section.clear_widgets()
+
+        self.start_pushup_page()
+
         self.update_counter()
         self.update_points()
         self.update_bar()
-        # TEST buttons
-        # ----------------------------------------------------------------------------------
-        rij = BoxLayout(size_hint=(1, None), height=60, spacing=10, padding=10)
-        for tekst, uitkomst in [("Correct", "correct"),
-                                ("Incorrect", "incorrect"),
-                                ("Niet beoordeeld", "niet_beoordeeld")]:
-            knop = Button(text=tekst)
-            knop.bind(on_release=lambda _, u=uitkomst: self.sessie.herhaling(u))
-            rij.add_widget(knop)
-        self.top_section.add_widget(rij)
-        # --------------------------------------------------------------------------------
 
-        self.stack = FloatLayout()
-        self.add_widget(self.stack)
-        self.stack.add_widget(self.top_section)
-        self.stack.add_widget(self.bottom_section)
-        self.stack.add_widget(self.back_button)
+    def on_leave(self, *args):
 
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
 
-        self.bottom_container = FloatLayout()
-        self.bottom_section.add_widget(self.bottom_container)
-        self.bottom_container.add_widget(self.progress_bar_grey)
-        self.progress_bar_grey.add_widget(self.progress_bar_green)
-        self.bottom_container.add_widget(self.progress_bar_counter)
-        self.bottom_container.add_widget(self.exorcise_counter)
-        self.bottom_container.add_widget(self.point_counter)
-
-    def go_Back(self, instance):
-        self.manager.current = "select"
-
-    def update_bar(self, *args):
-        s = self.sessie
-        voortgang = min(1, s.goedgekeurd / s.doel) if s.doel else 0
-        self.progress_bar_green.width = self.progress_bar_grey.width * voortgang
-        self.progress_bar_counter.text = f"{int(voortgang * 100)}%"
-
-    def update_counter(self, *args):
-        s = self.sessie
-        self.exorcise_counter.text = f"{s.goedgekeurd}/{s.doel}"
-
-    def update_points(self, *args):
-        self.point_counter.text = f"{self.sessie.punten} pt"
-
-    def set_progress(self, value):
-        self.progress = max(0, min(1, value))
-        self.update_bar()
-        self.progress_bar_counter.text = f"{int(self.progress * 100)}%"
-
-class Sessie(EventDispatcher):
-    goedgekeurd = NumericProperty(0)
-    feedback = NumericProperty(0)
-    doel = NumericProperty(30)
-    punten = NumericProperty(0)
-    streak = NumericProperty(0)
 class BadgesPage(BoxLayout, Screen):
 
     def __init__(self, **kwargs):
