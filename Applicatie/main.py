@@ -82,7 +82,6 @@ def hash_password(password):
     # Hash, salt en instellingen samen opslaan
     return f"pbkdf2_sha256${iterations}${salt.hex()}${password_hash.hex()}"
 
-
 class BackButton(ButtonBehavior, FloatLayout):
 
     def __init__(self, **kwargs):
@@ -754,7 +753,6 @@ PUNTEN = {
 
 STREAK_START = 3
 
-
 class Sessie(EventDispatcher):
 
     goedgekeurd = NumericProperty(0)
@@ -1073,7 +1071,6 @@ class TrainingPage(Screen):
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
 
-
 class BadgesPage(Screen):
     """Eenvoudige badgepagina; de bestaande badge-widgets kunnen hier later in."""
 
@@ -1114,7 +1111,6 @@ class BadgesPage(Screen):
 
     def goBack(self, instance):
         self.manager.current = "main"
-
 
 class SettingsPage(Screen):
     def __init__(self, **kwargs):
@@ -1219,7 +1215,6 @@ class SettingsPage(Screen):
 
     def goBack(self, instance):
         self.manager.current = "main"
-
 
 class Myapp(App):
     def build(self):

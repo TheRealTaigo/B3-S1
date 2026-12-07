@@ -90,6 +90,11 @@ class MainLayout(BoxLayout):
             pos_hint={"center_y": 0.5, "center_x": 0.50},
         )
 
+        self.feedback_counter = Label(
+            size_hint=(0.15, 0.2),
+            pos_hint={"center_y": 0.2, "center_x": 0.25},
+        )
+
         self.exorcise_counter = Label(
             size_hint=(0.15, 0.2),
             pos_hint={"center_y": 0.5, "center_x": 0.7},
@@ -106,7 +111,9 @@ class MainLayout(BoxLayout):
             punten=self.update_points
         )
         self.sessie.bind(goedgekeurd=self.update_bar, doel=self.update_bar)
+        self.sessie.bind(feedback=self.update_feedback)
         self.progress_bar_grey.bind(width=self.update_bar)
+        self.update_feedback()
         self.update_counter()
         self.update_points()
         self.update_bar()
@@ -134,6 +141,7 @@ class MainLayout(BoxLayout):
         self.bottom_container.add_widget(self.progress_bar_grey)
         self.progress_bar_grey.add_widget(self.progress_bar_green)
         self.bottom_container.add_widget(self.progress_bar_counter)
+        self.bottom_container.add_widget(self.feedback_counter)
         self.bottom_container.add_widget(self.exorcise_counter)
         self.bottom_container.add_widget(self.point_counter)
 
@@ -142,6 +150,9 @@ class MainLayout(BoxLayout):
         voortgang = min(1, s.goedgekeurd / s.doel) if s.doel else 0
         self.progress_bar_green.width = self.progress_bar_grey.width * voortgang
         self.progress_bar_counter.text = f"{int(voortgang * 100)}%"
+
+    def update_feedback(self, *args):
+        self.feedback_counter.text = f"{self.sessie.feedback} feedback"
 
     def update_counter(self, *args):
         s = self.sessie
