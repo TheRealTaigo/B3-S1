@@ -221,7 +221,7 @@ class BadgeRow(BoxLayout):
 
             layout = BoxLayout(
                 orientation='horizontal',
-                padding=25,
+                padding=(0,25,0,25),
                 spacing=15
             )
 
@@ -306,7 +306,7 @@ class BadgeDescription(BoxLayout):
             font_size=22,
             color=(1, 1, 1, 1),
             size_hint_y=None,
-            height=dp(30)
+            height=dp(0)
         )
         self.add_widget(self.name_label)
 
@@ -318,7 +318,7 @@ class BadgeDescription(BoxLayout):
             halign='left',
             valign='top',
             size_hint_y=None,
-            height=180
+            height=110
         )
         self.description_label.bind(
             width=lambda instance, width:
@@ -438,8 +438,6 @@ class StartPage(Screen):
         self.manager.current = "login"
     def GoToMain(self, instance):
         self.manager.current = "main"
-
-
 
 class CreateAccountPage(Screen):
 
@@ -1138,16 +1136,66 @@ class BadgesPage(Screen):
 
         title = Label(
             text="Badges",
-            font_size=dp(30),
-            size_hint_y=None,
-            height=dp(50)
+            font_size=30,
+            pos_hint={"center_x": 0.5}
         )
 
+        # Badge 1
+        badge1 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5}
+        )
+
+        badge1.badge_name = "Eerste stappen"
+        badge1.badge_description = "Je hebt je eerste stappen gezet!"
+        badge1.badge_percentage = 80
+
+        # Badge 2
+        badge2 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5}
+        )
+
+        badge2.badge_name = "Verzamelaar"
+        badge2.badge_description = "Verzamel 50 verschillende badges."
+        badge2.badge_percentage = 40
+
+        # Badge 3
+        badge3 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5},
+        )
+
+        badge3.badge_name = "Expert"
+        badge3.badge_description = "Voltooi alle beschikbare opdrachten."
+        badge3.badge_percentage = 100
+
+        # Koppel de buttons aan de click-functie
+        badge1.bind(on_release=self.Buttonclick)
+        badge2.bind(on_release=self.Buttonclick)
+        badge3.bind(on_release=self.Buttonclick)
+
+        # Badge row
+        badgeRow1 = BadgeRow(
+            badge1=badge1,
+            badge2=badge2,
+            badge3=badge3
+        )
         # Placeholder totdat de badgegegevens aan de database gekoppeld zijn.
         description = Label(
             text="Hier komen de behaalde badges te staan.",
             halign="center",
             valign="middle"
+        )
+
+        # Eenmalig de beschrijving aanmaken
+        self.Badgedescriptie = BadgeDescription(
+            badge_name="Selecteer een badge",
+            description="Klik op een badge om de beschrijving te bekijken.",
+            progress=0
         )
 
         back_button = Button(
@@ -1157,13 +1205,24 @@ class BadgesPage(Screen):
         )
         back_button.bind(on_release=self.goBack)
 
+        
         layout.add_widget(title)
-        layout.add_widget(description)
+        layout.add_widget(badgeRow1)
+        layout.add_widget(self.Badgedescriptie)
         layout.add_widget(back_button)
         self.add_widget(layout)
 
     def goBack(self, instance):
         self.manager.current = "main"
+
+    # Wordt uitgevoerd wanneer een badge wordt aangeklikt
+    def Buttonclick(self, badge_button):
+
+        self.Badgedescriptie.update_badge(
+            badge_name=badge_button.badge_name,
+            description=badge_button.badge_description,
+            progress=badge_button.badge_percentage
+        )
 
 
 class SettingsPage(Screen):
