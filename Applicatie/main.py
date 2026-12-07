@@ -882,6 +882,13 @@ class TrainingPage(Screen):
             }
         )
 
+        self.feedback_counter = Label(
+            size_hint=(0.15, 0.2),
+            pos_hint={"center_y": 0.2, "center_x": 0.25},
+            font_size="11sp",
+        )
+        self.sessie.bind(feedback=self.update_feedback)
+
         self.exorcise_counter = Label(
             size_hint=(0.15, 0.2),
             pos_hint={
@@ -904,6 +911,10 @@ class TrainingPage(Screen):
 
         self.bottom_container.add_widget(
             self.progress_bar_counter
+        )
+
+        self.bottom_container.add_widget(
+            self.feedback_counter
         )
 
         self.bottom_container.add_widget(
@@ -968,6 +979,9 @@ class TrainingPage(Screen):
             f"{int(voortgang * 100)}%"
         )
 
+    def update_feedback(self, *args):
+        self.feedback_counter.text = f"{self.sessie.feedback}x feedback"
+
     def update_counter(self, *args):
 
         s = self.sessie
@@ -1007,6 +1021,10 @@ class TrainingPage(Screen):
             text=f"Correcte push-ups: {self.sessie.goedgekeurd}"
         )
 
+        feedback = Label(
+            text=f"Keer feedback gekregen: {self.sessie.feedback}"
+        )
+        
         points = Label(
             text=f"Behaalde punten: {self.sessie.punten}"
         )
@@ -1022,6 +1040,7 @@ class TrainingPage(Screen):
 
         summary_layout.add_widget(title)
         summary_layout.add_widget(reps)
+        summary_layout.add_widget(feedback)
         summary_layout.add_widget(points)
         summary_layout.add_widget(back_button)
 
@@ -1062,6 +1081,7 @@ class TrainingPage(Screen):
 
         self.start_pushup_page()
 
+        self.update_feedback()
         self.update_counter()
         self.update_points()
         self.update_bar()
