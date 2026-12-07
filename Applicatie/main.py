@@ -688,7 +688,6 @@ class SelectPage(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
         root_layout = FloatLayout(size_hint=(1, 1))
 
         layout = BoxLayout(
@@ -718,8 +717,6 @@ class SelectPage(Screen):
         Oefening1.bind(on_press=self.Oefening1)
         Oefening2.bind(on_press=self.Oefening2)
         Oefening3.bind(on_press=self.Oefening3)
-        
-
 
         layout.add_widget(SelectText)
         layout.add_widget(Oefening1)
@@ -730,22 +727,23 @@ class SelectPage(Screen):
         terug = BackButton()
         terug.pos_hint = {"x": 0.03, "top": 0.98}
         terug.bind(on_press=self.goBack)
-                
+
         root_layout.add_widget(layout)
         root_layout.add_widget(terug)
         self.add_widget(root_layout)
 
-    def Oefening1(self,instance):
+    def Oefening1(self, instance):
+        Window.maximize()
         self.manager.current = "train"
 
-    def Oefening2(self,instance):
-            self.manager.current = "train"
+    def Oefening2(self, instance):
+        self.manager.current = "train"
 
-    def Oefening3(self,instance):
-            self.manager.current = "train"
+    def Oefening3(self, instance):
+        self.manager.current = "train"
 
-    def goBack(self,instance):
-                self.manager.current = "main"
+    def goBack(self, instance):
+        self.manager.current = "main"
 PUNTEN = {
     "correct": 20,
     "incorrect": 0,
@@ -818,7 +816,8 @@ class TrainingPage(Screen):
             bg_color=(0.15, 0.15, 0.2, 1),
             size_hint=(1, 1),
             pos_hint={"x": 0, "y": 0},
-            orientation="vertical"
+            orientation="vertical",
+            padding=(0, 0, 0, dp(72))
         )
 
         self.stack.add_widget(self.top_section)
@@ -984,61 +983,54 @@ class TrainingPage(Screen):
             f"{self.sessie.punten} pt"
         )
 
-    def show_summary(self, *args):
-
-        if not self.sessie.klaar:
+    def show_summary(self, instance, waarde):
+        if not waarde:
             return
 
-        if self.pushup_page is not None:
-            self.pushup_page.stop_camera()
+        s = self.sessie
 
+        self.pushup_page.stop_camera()
         self.top_section.clear_widgets()
+        self.bottom_section.opacity = 0
 
-        summary_layout = BoxLayout(
-            orientation="vertical",
-            padding=30,
-            spacing=20
-        )
+        totaal = s.goedgekeurd + s.feedback
+        nauwkeurigheid = int(s.goedgekeurd / totaal * 100) if totaal else 0
+        aantal_feedback = sum(s.fouten.values())
 
-        title = Label(
-            text="Training voltooid!",
-            font_size=32
-        )
+        if s.fouten:
+            regels = [
+                f"{aantal}x  {ERROR_LABELS.get(code, code)}"
+                for code, aantal in sorted(
+                    s.fouten.items(), key=lambda item: item[1], reverse=True
+                )
+            ]
+            fouten_tekst = f"Feedback gekregen: {aantal_feedback}x\n" + "\n".join(regels)
+        else:
+            fouten_tekst = "Geen feedback nodig, goed gedaan!"
 
-        reps = Label(
-            text=f"Correcte push-ups: {self.sessie.goedgekeurd}"
-        )
+        h = self.height
 
-        points = Label(
-            text=f"Behaalde punten: {self.sessie.punten}"
-        )
+        eind = BoxLayout(orientation="vertical", padding=20, spacing=10)
 
-        back_button = Button(
-            text="Terug naar oefeningen",
-            size_hint=(1, 0.2)
-        )
+        eind.add_widget(Label(text="Training voltooid!", font_size=h * 0.07, size_hint=(1, 0.2)))
+        eind.add_widget(Label(text=f"+{s.punten} XP", font_size=h * 0.1, size_hint=(1, 0.2)))
+        eind.add_widget(Label(
+            text=f"Correct: {s.goedgekeurd} van {totaal} ({nauwkeurigheid}%)",
+            font_size=h * 0.045,
+            size_hint=(1, 0.1)
+        ))
+        eind.add_widget(Label(text=fouten_tekst, font_size=h * 0.045, size_hint=(1, 0.3)))
 
-        back_button.bind(
-            on_press=self.go_Back
-        )
+        knop = Button(text="Opnieuw trainen", size_hint=(1, 0.15))
+        knop.bind(on_press=self.nieuwe_training)
+        eind.add_widget(knop)
 
-        summary_layout.add_widget(title)
-        summary_layout.add_widget(reps)
-        summary_layout.add_widget(points)
-        summary_layout.add_widget(back_button)
-
-        self.top_section.add_widget(
-            summary_layout
-        )
+        self.top_section.add_widget(eind)
 
     def go_Back(self, instance):
-
-        if self.pushup_page is not None:
-            self.pushup_page.stop_camera()
-
         self.manager.current = "select"
 
-    def nieuwe_training(self):
+    def nieuwe_training(self, *args):
 
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
@@ -1067,13 +1059,12 @@ class TrainingPage(Screen):
         self.update_counter()
         self.update_points()
         self.update_bar()
+        self.bottom_section.opacity = 1
 
     def on_leave(self, *args):
-        # Stop de camera zodra de trainingspagina wordt verlaten.
-        if self.pushup_page is not None:
-            self.pushup_page.stop_camera()
-    def on_leave(self, *args):
         self.nieuwe_training()
+        Window.restore()
+        Window.size = (300, 600)
 
 
 class BadgesPage(Screen):
