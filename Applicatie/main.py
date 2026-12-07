@@ -1071,6 +1071,8 @@ class TrainingPage(Screen):
 
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
+    def on_leave(self, *args):
+        self.nieuwe_training()
 
 class BadgesPage(BoxLayout, Screen):
 
