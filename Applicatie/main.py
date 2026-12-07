@@ -384,6 +384,63 @@ class Section(BoxLayout):
         self.bg_rect.pos = self.pos
         self.bg_rect.size = self.size
 
+
+class StartPage(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        layout = BoxLayout(
+            orientation='vertical',
+            padding=80,
+            spacing=30
+        )
+
+        TitleText = Label(
+            text="FORMA",
+            font_size=30,
+            pos_hint={"center_x": 0.5}
+        )
+
+        CreateAccountButton = Button(
+            text="Maak account",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
+        )
+        LoginButton = Button(
+            text="Login",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
+        )
+        GuestButton = Button(
+            text="Begin als gast",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
+        )
+
+        CreateAccountButton.bind(on_press=self.GoToCreateAccountPage)
+        LoginButton.bind(on_press=self.GoToLogin)
+        GuestButton.bind(on_press=self.GoToMain)
+        
+        layout.add_widget(TitleText)
+        layout.add_widget(CreateAccountButton)
+        layout.add_widget(LoginButton)
+        layout.add_widget(GuestButton)
+
+        self.add_widget(layout)
+
+
+    def GoToCreateAccountPage(self, instance):
+        self.manager.current = "create"
+    def GoToLogin(self, instance):
+        self.manager.current = "login"
+    def GoToMain(self, instance):
+        self.manager.current = "main"
+
+
+
 class CreateAccountPage(Screen):
 
     def __init__(self, **kwargs):
@@ -554,7 +611,7 @@ class CreateAccountPage(Screen):
             connection.close()
 
     def goBack(self, instance):
-        print("Create go back to start page")
+        self.manager.current = "start"
 
 class LoginPage(Screen):
     def __init__(self, **kwargs):
@@ -623,7 +680,7 @@ class LoginPage(Screen):
         print(self.UserNameInput.text)
         print(self.PasswordInput.text)
     def goBack(self, instance):
-        print("Create go back to start page")
+        self.manager.current = "start"
 
 class MainPage(Screen):
     def __init__(self, **kwargs):
@@ -1231,8 +1288,9 @@ class Myapp(App):
         manager.add_widget(SettingsPage(name="settings"))
         manager.add_widget(CreateAccountPage(name="create"))
         manager.add_widget(LoginPage(name="login"))
+        manager.add_widget(StartPage(name="start"))
 
-        manager.current = "main"
+        manager.current = "start"
 
         return manager
 
