@@ -63,9 +63,19 @@ class PushupPage(BoxLayout):
             / "correcte_pushups.mp4"
         )
 
-        self.start_layout = BoxLayout(orientation="vertical", spacing=20, padding=30)
-        self.title_label = Label(text="Push-up training", font_size="32sp")
-        self.start_button = Button(text="Start training", size_hint=(1, 0.25))
+        self.start_layout = BoxLayout(
+            orientation="vertical",
+            spacing=20,
+            padding=[30, 30, 30, 100]
+        )
+        self.title_label = Label(
+            text="Push-up training",
+            font_size="32sp"
+            )
+        self.start_button = Button(
+            text="Start training",
+            size_hint=(1, 0.25)
+            )
         self.start_button.bind(on_press=self.start_workout)
 
         self.start_layout.add_widget(self.title_label)
@@ -94,7 +104,9 @@ class PushupPage(BoxLayout):
             if not self.video_path.exists():
                 print("Testvideo niet gevonden!")
                 return
+
             self.camera = cv2.VideoCapture(str(self.video_path))
+            self.camera.set(cv2.CAP_PROP_POS_FRAMES, 0)
         else:
             self.camera = cv2.VideoCapture(0)
 
@@ -249,4 +261,12 @@ class PushupPage(BoxLayout):
             self.popup.dismiss()
             self.popup = None
 
-        print("Camera en tracking gestopt!")
+        self.bezig = False
+        self.laagste_hoek = 180
+        self.rug_fout = False
+        self.feedback_counter = 0
+        self.last_feedback = None
+        self.timestamp = 0
+        self.popup_frames = 0
+
+        self.camera_image.texture = None

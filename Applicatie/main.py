@@ -3,12 +3,10 @@ from kivy.app import App
 from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.uix.label import Label
-from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.graphics import Color, Rectangle
@@ -35,7 +33,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from kivy.uix.checkbox import CheckBox
 
-# Locatie van de bestanden bepalen
+
 BASE_DIR = Path(__file__).resolve().parent
 
 DB_PATH = BASE_DIR / "app.db"
@@ -47,14 +45,11 @@ def init_database():
     connection = sqlite3.connect(DB_PATH)
 
     try:
-        # Foreign keys inschakelen
         connection.execute("PRAGMA foreign_keys = ON")
 
-        # SQL-bestand inlezen
         with open(SQL_PATH, "r", encoding="utf-8") as file:
             sql_script = file.read()
 
-        # SQL-code uitvoeren
         connection.executescript(sql_script)
 
         connection.commit()
@@ -63,8 +58,6 @@ def init_database():
 
     finally:
         connection.close()
-
-#Connectie met SQL lite. end
 
 def hash_password(password):
 
@@ -79,7 +72,6 @@ def hash_password(password):
         iterations
     )
 
-    # Hash, salt en instellingen samen opslaan
     return f"pbkdf2_sha256${iterations}${salt.hex()}${password_hash.hex()}"
 
 class BackButton(ButtonBehavior, FloatLayout):
@@ -91,7 +83,6 @@ class BackButton(ButtonBehavior, FloatLayout):
         self.size = (dp(40), dp(36))
         self.pos_hint = {"x": 0, "y": 0}
 
-        # Button text
         self.label = Label(
             text="<",
             font_size=dp(14),
@@ -105,7 +96,6 @@ class BackButton(ButtonBehavior, FloatLayout):
         self.label.bind(size=self.label.setter("text_size"))
         self.add_widget(self.label)
 
-        # Background
         with self.canvas.before:
             self.bg_color = Color(0.65, 0.65, 0.65, 1)
             self.bg = RoundedRectangle(
@@ -153,14 +143,12 @@ class OefeningButton(ButtonBehavior, BoxLayout):
 
         self.bind(pos=self.update_bg, size=self.update_bg)
 
-        # Image at the top
         Foto = Image(
             source=image_source,
             fit_mode="contain",
             size_hint=(1, 0.75)
         )
 
-        # Text underneath
         Naam = Label(
             text=title,
             font_size=20,
@@ -193,14 +181,12 @@ class BadgeButton(ButtonBehavior,BoxLayout):
             )
         self.bind(pos=self.update_bg, size=self.update_bg)
 
-        # Image at the top
         Foto = Image(
             source=image_source,
             fit_mode="contain",
             size_hint=(1, 0.75),
         )
 
-        # Text underneath
         Naam = Label(
             text=title,
             font_size=20,
@@ -238,7 +224,7 @@ class BadgeProgressBar(Widget):
         super().__init__(**kwargs)
 
         with self.canvas:
-            # Achtergrond van de progressbar
+
             Color(0.85, 0.85, 0.85, 1)
             self.background = RoundedRectangle(
                 pos=self.pos,
@@ -246,7 +232,6 @@ class BadgeProgressBar(Widget):
                 radius=[dp(3)]
             )
 
-            # Groene voortgang
             Color(0.0, 0.85, 0.25, 1)
             self.foreground = RoundedRectangle(
                 pos=self.pos,
@@ -734,7 +719,10 @@ class SelectPage(Screen):
         root_layout.add_widget(terug)
         self.add_widget(root_layout)
 
-    def Oefening1(self,instance):
+    def Oefening1(self, instance):
+        training_page = self.manager.get_screen("train")
+        training_page.nieuwe_training()
+
         Window.maximize()
         self.manager.current = "train"
 
@@ -805,12 +793,8 @@ class TrainingPage(Screen):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-
         self.sessie = Sessie()
-
         self.pushup_page = None
-
-        # Hoofdscherm
         self.stack = FloatLayout()
 
         self.top_section = Section(
@@ -822,7 +806,6 @@ class TrainingPage(Screen):
 
         self.stack.add_widget(self.top_section)
 
-        # Onderste balk
         self.bottom_section = Section(
             bg_color=(0, 0, 0, 0.3),
             size_hint=(1, None),
@@ -832,7 +815,6 @@ class TrainingPage(Screen):
 
         self.stack.add_widget(self.bottom_section)
 
-        # Terugknop
         self.back_button = Button(
             text="Back",
             size_hint=(None, None),
@@ -848,7 +830,6 @@ class TrainingPage(Screen):
 
         self.add_widget(self.stack)
 
-        # Progressbar
         self.bottom_container = FloatLayout()
 
         self.bottom_section.add_widget(
@@ -888,7 +869,6 @@ class TrainingPage(Screen):
             pos_hint={"center_y": 0.2, "center_x": 0.25},
             font_size="11sp",
         )
-        self.sessie.bind(feedback=self.update_feedback)
 
         self.exorcise_counter = Label(
             size_hint=(0.15, 0.2),
@@ -926,7 +906,6 @@ class TrainingPage(Screen):
             self.point_counter
         )
 
-        # Updates koppelen
         self.sessie.bind(
             goedgekeurd=self.update_counter,
             doel=self.update_counter,
@@ -950,33 +929,30 @@ class TrainingPage(Screen):
         self.update_points()
         self.update_bar()
 
-        # Pushup tracker aanmaken
         self.start_pushup_page()
         self.update_feedback()
         self.update_counter()
         self.update_points()
         self.update_bar()
 
+
     def start_pushup_page(self):
-
         self.pushup_page = PushupPage()
-
         self.pushup_page.sessie = self.sessie
 
-        if self.bottom_section.parent is not None:
-            self.stack.remove_widget(self.bottom_section)
+        self.bottom_section.opacity = 1
+        self.bottom_section.disabled = False
+
+        self.update_bar()
 
         self.pushup_page.on_start = lambda: (
             setattr(self.bottom_section, "opacity", 1),
             setattr(self.bottom_section, "disabled", False)
         )
 
-        self.top_section.add_widget(
-            self.pushup_page
-        )
+        self.top_section.add_widget(self.pushup_page)
 
     def update_bar(self, *args):
-
         s = self.sessie
 
         voortgang = (
@@ -993,10 +969,11 @@ class TrainingPage(Screen):
         )
 
     def update_feedback(self, *args):
-        self.feedback_counter.text = f"{self.sessie.feedback}x feedback"
+        self.feedback_counter.text = (
+            f"{self.sessie.feedback}x feedback"
+        )
 
     def update_counter(self, *args):
-
         s = self.sessie
 
         self.exorcise_counter.text = (
@@ -1004,10 +981,10 @@ class TrainingPage(Screen):
         )
 
     def update_points(self, *args):
-
         self.point_counter.text = (
             f"{self.sessie.punten} pt"
         )
+
 
     def show_summary(self, *args):
 
@@ -1039,39 +1016,27 @@ class TrainingPage(Screen):
         feedback = Label(
             text=f"Keer feedback gekregen: {self.sessie.feedback}"
         )
-        
+
         points = Label(
             text=f"Behaalde punten: {self.sessie.punten}"
-        )
-
-        back_button = Button(
-            text="Terug naar oefeningen",
-            size_hint=(1, 0.2)
-        )
-
-        back_button.bind(
-            on_press=self.go_Back
         )
 
         summary_layout.add_widget(title)
         summary_layout.add_widget(reps)
         summary_layout.add_widget(feedback)
         summary_layout.add_widget(points)
-        summary_layout.add_widget(back_button)
 
-        self.top_section.add_widget(
-            summary_layout
-        )
+        self.top_section.add_widget(summary_layout)
+
 
     def go_Back(self, instance):
-
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
 
+        self.top_section.clear_widgets()
         self.manager.current = "select"
 
     def nieuwe_training(self, *args):
-
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
 
@@ -1089,13 +1054,13 @@ class TrainingPage(Screen):
             doel=self.update_bar
         )
 
-        self.sessie.bind(
-            klaar=self.show_summary
-        )
+        self.sessie.bind(klaar=self.show_summary)
 
         self.top_section.clear_widgets()
-        if self.bottom_section.parent is None:
-            self.stack.add_widget(self.bottom_section)
+
+        self.bottom_section.opacity = 1
+        self.bottom_section.disabled = False
+
         self.start_pushup_page()
 
         self.update_feedback()
