@@ -108,6 +108,11 @@ class PoseTracker:
 
         if self.last_landmarks is not None and self.lost_frames <= self.max_lost_frames:
 
+            rug_fout = result.body_angle is not None and result.body_angle < 158
+
+            rug_lijnen = {(11, 23), (23, 25), (25, 27), (12, 24), (24, 26), (26, 28)}
+            rug_punten = {11, 23, 25, 27, 12, 24, 26, 28}
+
             for verbinding in mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS:
                 begin = self.last_landmarks[verbinding.start]
                 eind = self.last_landmarks[verbinding.end]
@@ -115,23 +120,33 @@ class PoseTracker:
                 if begin[2] < 0.35 or eind[2] < 0.35:
                     continue
 
+                kleur = (0, 255, 0)
+
+                if rug_fout and (verbinding.start, verbinding.end) in rug_lijnen:
+                    kleur = (255, 0, 0)
+
                 cv2.line(
                     frame,
                     (int(begin[0] * width), int(begin[1] * height)),
                     (int(eind[0] * width), int(eind[1] * height)),
-                    (0, 255, 0),
+                    kleur,
                     2
                 )
 
-            for punt in self.last_landmarks:
+            for nummer, punt in enumerate(self.last_landmarks):
                 if punt[2] < 0.35:
                     continue
+
+                kleur = (0, 255, 0)
+
+                if rug_fout and nummer in rug_punten:
+                    kleur = (255, 0, 0)
 
                 cv2.circle(
                     frame,
                     (int(punt[0] * width), int(punt[1] * height)),
                     5,
-                    (0, 255, 0),
+                    kleur,
                     -1
                 )
 
