@@ -1031,25 +1031,15 @@ class TrainingPage(Screen):
         feedback = Label(
             text=f"Keer feedback gekregen: {self.sessie.feedback}"
         )
-        
+
         points = Label(
             text=f"Behaalde punten: {self.sessie.punten}"
-        )
-
-        back_button = Button(
-            text="Terug naar oefeningen",
-            size_hint=(1, 0.2)
-        )
-
-        back_button.bind(
-            on_press=self.go_Back
         )
 
         summary_layout.add_widget(title)
         summary_layout.add_widget(reps)
         summary_layout.add_widget(feedback)
         summary_layout.add_widget(points)
-        summary_layout.add_widget(back_button)
 
         self.top_section.add_widget(
             summary_layout
