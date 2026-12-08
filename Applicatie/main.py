@@ -735,6 +735,7 @@ class SelectPage(Screen):
         self.add_widget(root_layout)
 
     def Oefening1(self,instance):
+        Window.maximize()
         self.manager.current = "train"
 
     def Oefening2(self,instance):
@@ -951,12 +952,24 @@ class TrainingPage(Screen):
 
         # Pushup tracker aanmaken
         self.start_pushup_page()
+        self.update_feedback()
+        self.update_counter()
+        self.update_points()
+        self.update_bar()
 
     def start_pushup_page(self):
 
         self.pushup_page = PushupPage()
 
         self.pushup_page.sessie = self.sessie
+
+        if self.bottom_section.parent is not None:
+            self.stack.remove_widget(self.bottom_section)
+
+        self.pushup_page.on_start = lambda: (
+            setattr(self.bottom_section, "opacity", 1),
+            setattr(self.bottom_section, "disabled", False)
+        )
 
         self.top_section.add_widget(
             self.pushup_page
@@ -1005,6 +1018,8 @@ class TrainingPage(Screen):
             self.pushup_page.stop_camera()
 
         self.top_section.clear_widgets()
+        self.bottom_section.opacity = 0
+        self.bottom_section.disabled = True
 
         summary_layout = BoxLayout(
             orientation="vertical",
@@ -1055,7 +1070,7 @@ class TrainingPage(Screen):
 
         self.manager.current = "select"
 
-    def nieuwe_training(self):
+    def nieuwe_training(self, *args):
 
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
@@ -1065,7 +1080,8 @@ class TrainingPage(Screen):
         self.sessie.bind(
             goedgekeurd=self.update_counter,
             doel=self.update_counter,
-            punten=self.update_points
+            punten=self.update_points,
+            feedback=self.update_feedback
         )
 
         self.sessie.bind(
@@ -1078,7 +1094,8 @@ class TrainingPage(Screen):
         )
 
         self.top_section.clear_widgets()
-
+        if self.bottom_section.parent is None:
+            self.stack.add_widget(self.bottom_section)
         self.start_pushup_page()
 
         self.update_feedback()
@@ -1087,9 +1104,11 @@ class TrainingPage(Screen):
         self.update_bar()
 
     def on_leave(self, *args):
-        # Stop de camera zodra de trainingspagina wordt verlaten.
         if self.pushup_page is not None:
             self.pushup_page.stop_camera()
+
+        Window.restore()
+        Window.size = (300, 600)
 
 class BadgesPage(Screen):
     """Eenvoudige badgepagina; de bestaande badge-widgets kunnen hier later in."""
