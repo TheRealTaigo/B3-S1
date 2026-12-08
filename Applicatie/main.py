@@ -1,6 +1,29 @@
-import cv2
+from pathlib import Path
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "app.db"
+SQL_PATH = BASE_DIR / "schema.sql"
+
+PUNTEN = {"correct": 20, "incorrect": 0, "bonus": 5}
+STREAK_START = 3
+import sqlite3
+from kivy.uix.checkbox import CheckBox
+import uuid
+import hashlib
+import secrets
+from datetime import datetime, timezone
+from workouts.pushup.pushup_page import PushupPage
 from kivy.app import App
+from kivy.event import EventDispatcher
 from kivy.core.window import Window
+from kivy.metrics import dp
+from kivy.properties import (
+    NumericProperty,
+    StringProperty,
+    DictProperty,
+    BooleanProperty
+)
+from kivy.graphics import Color, Rectangle, RoundedRectangle
+from kivy.uix.widget import Widget
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.button import Button
@@ -9,38 +32,10 @@ from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.uix.label import Label
 from kivy.uix.image import Image
 from kivy.uix.behaviors import ButtonBehavior
-from kivy.graphics import Color, Rectangle
-from kivy.graphics import Color, RoundedRectangle
-from kivy.properties import NumericProperty
-from kivy.uix.widget import Widget
-from kivy.metrics import dp
 from kivy.uix.switch import Switch
-from kivy.event import EventDispatcher
-from kivy.properties import (
-    NumericProperty,
-    StringProperty,
-    DictProperty,
-    BooleanProperty
-)
-from workouts.pushup.pushup_page import PushupPage, ERROR_LABELS
-#Connectie met SQL lite. start
-import sqlite3
-import uuid
-import hashlib
-import secrets
-
-from pathlib import Path
-from datetime import datetime, timezone
-from kivy.uix.checkbox import CheckBox
-
-
-BASE_DIR = Path(__file__).resolve().parent
-
-DB_PATH = BASE_DIR / "app.db"
-SQL_PATH = BASE_DIR / "schema.sql"
-
 
 def init_database():
+    
 
     connection = sqlite3.connect(DB_PATH)
 
@@ -51,7 +46,6 @@ def init_database():
             sql_script = file.read()
 
         connection.executescript(sql_script)
-
         connection.commit()
 
         print("Database succesvol geïnitialiseerd!")
@@ -59,10 +53,9 @@ def init_database():
     finally:
         connection.close()
 
+
 def hash_password(password):
-
     salt = secrets.token_bytes(16)
-
     iterations = 600000
 
     password_hash = hashlib.pbkdf2_hmac(
@@ -73,6 +66,7 @@ def hash_password(password):
     )
 
     return f"pbkdf2_sha256${iterations}${salt.hex()}${password_hash.hex()}"
+
 
 class BackButton(ButtonBehavior, FloatLayout):
 
@@ -90,7 +84,7 @@ class BackButton(ButtonBehavior, FloatLayout):
             bold=True,
             halign="center",
             valign="middle",
-            size_hint=(1, 1),
+            size_hint=(1, 1)
         )
 
         self.label.bind(size=self.label.setter("text_size"))
@@ -120,7 +114,8 @@ class BackButton(ButtonBehavior, FloatLayout):
             self.bg_color.rgba = (0.5, 0.5, 0.5, 1)
         else:
             self.bg_color.rgba = (0.65, 0.65, 0.65, 1)
-        
+
+
 class OefeningButton(ButtonBehavior, BoxLayout):
 
     def __init__(self, image_source, title, **kwargs):
@@ -143,26 +138,28 @@ class OefeningButton(ButtonBehavior, BoxLayout):
 
         self.bind(pos=self.update_bg, size=self.update_bg)
 
-        Foto = Image(
+        foto = Image(
             source=image_source,
             fit_mode="contain",
             size_hint=(1, 0.75)
         )
 
-        Naam = Label(
+        naam = Label(
             text=title,
             font_size=20,
             size_hint=(1, 0.25)
         )
 
-        self.add_widget(Foto)
-        self.add_widget(Naam)
+        self.add_widget(foto)
+        self.add_widget(naam)
 
     def update_bg(self, *args):
         self.bg.pos = self.pos
         self.bg.size = self.size
 
-class BadgeButton(ButtonBehavior,BoxLayout):
+
+class BadgeButton(ButtonBehavior, BoxLayout):
+
     def __init__(self, image_source, title, **kwargs):
         super().__init__(
             orientation="vertical",
@@ -172,6 +169,7 @@ class BadgeButton(ButtonBehavior,BoxLayout):
             height=100,
             **kwargs
         )
+
         with self.canvas.before:
             Color(0.35, 0.35, 0.35, 1)
             self.bg = RoundedRectangle(
@@ -179,42 +177,46 @@ class BadgeButton(ButtonBehavior,BoxLayout):
                 size=self.size,
                 radius=[10]
             )
+
         self.bind(pos=self.update_bg, size=self.update_bg)
 
-        Foto = Image(
+        foto = Image(
             source=image_source,
             fit_mode="contain",
-            size_hint=(1, 0.75),
+            size_hint=(1, 0.75)
         )
 
-        Naam = Label(
+        naam = Label(
             text=title,
             font_size=20,
             size_hint=(1, 0.25)
         )
 
-        self.add_widget(Foto)
-        self.add_widget(Naam)
-        
+        self.add_widget(foto)
+        self.add_widget(naam)
+
     def update_bg(self, *args):
         self.bg.pos = self.pos
         self.bg.size = self.size
 
+
 class BadgeRow(BoxLayout):
+
     def __init__(self, badge1, badge2, badge3, **kwargs):
-            super().__init__(**kwargs)
+        super().__init__(**kwargs)
 
-            layout = BoxLayout(
-                orientation='horizontal',
-                padding=25,
-                spacing=15
-            )
+        layout = BoxLayout(
+            orientation="horizontal",
+            padding=25,
+            spacing=15
+        )
 
-            layout.add_widget(badge1)
-            layout.add_widget(badge2)
-            layout.add_widget(badge3)
+        layout.add_widget(badge1)
+        layout.add_widget(badge2)
+        layout.add_widget(badge3)
 
-            self.add_widget(layout)
+        self.add_widget(layout)
+
 
 class BadgeProgressBar(Widget):
 
@@ -224,7 +226,6 @@ class BadgeProgressBar(Widget):
         super().__init__(**kwargs)
 
         with self.canvas:
-
             Color(0.85, 0.85, 0.85, 1)
             self.background = RoundedRectangle(
                 pos=self.pos,
@@ -249,7 +250,6 @@ class BadgeProgressBar(Widget):
         self.background.pos = self.pos
         self.background.size = self.size
 
-        # Percentage omzetten naar breedte
         percentage = max(0, min(100, self.progress))
 
         self.foreground.pos = self.pos
@@ -257,6 +257,7 @@ class BadgeProgressBar(Widget):
             self.width * percentage / 100,
             self.height
         )
+
 
 class BadgeDescription(BoxLayout):
 
@@ -269,7 +270,7 @@ class BadgeDescription(BoxLayout):
     ):
         super().__init__(**kwargs)
 
-        self.orientation = 'vertical'
+        self.orientation = "vertical"
         self.padding = 10
         self.spacing = 5
 
@@ -283,7 +284,6 @@ class BadgeDescription(BoxLayout):
 
         self.bind(pos=self.update_bg, size=self.update_bg)
 
-        # Naam van de badge
         self.name_label = Label(
             text=f"[b]{badge_name}[/b]",
             markup=True,
@@ -292,27 +292,28 @@ class BadgeDescription(BoxLayout):
             size_hint_y=None,
             height=dp(30)
         )
+
         self.add_widget(self.name_label)
 
-        # Beschrijving van de badge
         self.description_label = Label(
             text=description,
             font_size=12,
             color=(1, 1, 1, 1),
-            halign='left',
-            valign='top',
+            halign="left",
+            valign="top",
             size_hint_y=None,
             height=180
         )
+
         self.description_label.bind(
             width=lambda instance, width:
-                setattr(instance, 'text_size', (width, None))
+                setattr(instance, "text_size", (width, None))
         )
+
         self.add_widget(self.description_label)
 
-        # Percentage labels
         percentage_layout = BoxLayout(
-            orientation='horizontal',
+            orientation="horizontal",
             size_hint_y=None,
             height=20
         )
@@ -320,20 +321,19 @@ class BadgeDescription(BoxLayout):
         percentage_layout.add_widget(Label(
             text="0%",
             color=(1, 1, 1, 1),
-            halign='left',
+            halign="left",
             font_size=11
         ))
 
         percentage_layout.add_widget(Label(
             text="100%",
             color=(1, 1, 1, 1),
-            halign='right',
+            halign="right",
             font_size=11
         ))
 
         self.add_widget(percentage_layout)
 
-        # Progressbar
         self.progress_bar = BadgeProgressBar(
             progress=progress,
             size_hint_y=None,
@@ -346,27 +346,30 @@ class BadgeDescription(BoxLayout):
         self.bg.pos = self.pos
         self.bg.size = self.size
 
-    # Deze functie wordt aangeroepen wanneer je op een badge klikt
     def update_badge(self, badge_name, description, progress):
-
         self.name_label.text = f"[b]{badge_name}[/b]"
         self.description_label.text = description
-
         self.progress_bar.progress = max(0, min(100, progress))
 
+
 class Section(BoxLayout):
+
     def __init__(self, bg_color=(1, 1, 1, 1), **kwargs):
         super().__init__(**kwargs)
 
         with self.canvas.before:
             Color(*bg_color)
-            self.bg_rect = Rectangle(pos=self.pos, size=self.size)
+            self.bg_rect = Rectangle(
+                pos=self.pos,
+                size=self.size
+            )
 
         self.bind(pos=self.update_rect, size=self.update_rect)
 
     def update_rect(self, *args):
         self.bg_rect.pos = self.pos
         self.bg_rect.size = self.size
+
 
 class CreateAccountPage(Screen):
 
@@ -376,17 +379,17 @@ class CreateAccountPage(Screen):
         root_layout = FloatLayout(size_hint=(1, 1))
 
         layout = BoxLayout(
-            orientation='vertical',
+            orientation="vertical",
             padding=40,
             spacing=15
         )
 
-        TopText = Label(
+        top_text = Label(
             text="Maak account aan",
             font_size=30
         )
 
-        UserNameText = Label(
+        username_text = Label(
             text="Gebruikersnaam",
             font_size=20
         )
@@ -396,7 +399,7 @@ class CreateAccountPage(Screen):
             multiline=False
         )
 
-        PasswordText = Label(
+        password_text = Label(
             text="Wachtwoord",
             font_size=20
         )
@@ -407,25 +410,20 @@ class CreateAccountPage(Screen):
             password=True
         )
 
-        # Controleren of gebruiker jonger is dan 16
-        AgeLayout = BoxLayout(
-            orientation='horizontal',
+        age_layout = BoxLayout(
+            orientation="horizontal",
             size_hint_y=None,
             height=40
         )
 
-        AgeText = Label(
-            text="Ik ben jonger dan 16"
-        )
+        age_text = Label(text="Ik ben jonger dan 16")
 
-        self.Under16Input = CheckBox(
-            active=False
-        )
+        self.Under16Input = CheckBox(active=False)
 
-        AgeLayout.add_widget(AgeText)
-        AgeLayout.add_widget(self.Under16Input)
+        age_layout.add_widget(age_text)
+        age_layout.add_widget(self.Under16Input)
 
-        CreateAccountButton = Button(
+        create_button = Button(
             text="Maak account aan",
             size_hint=(None, None),
             size=(350, 100),
@@ -437,20 +435,17 @@ class CreateAccountPage(Screen):
             font_size=16
         )
 
-        CreateAccountButton.bind(
-            on_press=self.CreateAccount
-        )
+        create_button.bind(on_press=self.CreateAccount)
 
-        layout.add_widget(TopText)
-        layout.add_widget(UserNameText)
+        layout.add_widget(top_text)
+        layout.add_widget(username_text)
         layout.add_widget(self.UserNameInput)
-        layout.add_widget(PasswordText)
+        layout.add_widget(password_text)
         layout.add_widget(self.PasswordInput)
-        layout.add_widget(AgeLayout)
-        layout.add_widget(CreateAccountButton)
+        layout.add_widget(age_layout)
+        layout.add_widget(create_button)
         layout.add_widget(self.message)
 
-        # Terugknop
         terug = BackButton()
         terug.pos_hint = {"x": 0.03, "top": 0.98}
         terug.bind(on_press=self.goBack)
@@ -461,38 +456,29 @@ class CreateAccountPage(Screen):
         self.add_widget(root_layout)
 
     def CreateAccount(self, instance):
+        username = self.UserNameInput.text.strip()
+        password = self.PasswordInput.text
+        under16 = 1 if self.Under16Input.active else 0
 
-        # Gegevens ophalen uit Kivy
-        UserName = self.UserNameInput.text.strip()
-        Password = self.PasswordInput.text
-
-        Under16 = 1 if self.Under16Input.active else 0
-
-        # Controleren of alles ingevuld is
-        if not UserName or not Password:
+        if not username or not password:
             self.message.text = "Vul alle velden in!"
             return
 
-        if len(Password) < 8:
+        if len(password) < 8:
             self.message.text = "Wachtwoord moet minimaal 8 tekens bevatten!"
             return
 
-        # Uniek accountnummer genereren
-        AccountCode = str(uuid.uuid4())
+        account_code = str(uuid.uuid4())
 
-        # Datum en tijd ophalen
-        CreatedAt = datetime.now(timezone.utc).isoformat(
+        created_at = datetime.now(timezone.utc).isoformat(
             timespec="seconds"
         )
 
-        # Wachtwoord hashen
-        PasswordHash = hash_password(Password)
+        password_hash = hash_password(password)
 
-        # Verbinding maken met SQLite
         connection = sqlite3.connect(DB_PATH)
 
         try:
-
             connection.execute("PRAGMA foreign_keys = ON")
 
             connection.execute("""
@@ -505,218 +491,216 @@ class CreateAccountPage(Screen):
                 )
                 VALUES (?, ?, ?, ?, ?)
             """, (
-                AccountCode,
-                UserName,
-                PasswordHash,
-                Under16,
-                CreatedAt
+                account_code,
+                username,
+                password_hash,
+                under16,
+                created_at
             ))
 
             connection.commit()
 
             self.message.text = "Account succesvol aangemaakt!"
-
-            # Invoervelden leegmaken
             self.UserNameInput.text = ""
             self.PasswordInput.text = ""
 
         except sqlite3.IntegrityError:
-
             connection.rollback()
-
             self.message.text = "Deze gebruikersnaam bestaat al!"
 
         except sqlite3.Error as error:
-
             connection.rollback()
-
             print("Database error:", error)
-
             self.message.text = "Er is iets misgegaan bij het opslaan!"
 
         finally:
             connection.close()
 
     def goBack(self, instance):
-        print("Create go back to start page")
+        self.manager.current = "main"
+
 
 class LoginPage(Screen):
+
     def __init__(self, **kwargs):
-            super().__init__(**kwargs)
-    
-            root_layout = FloatLayout(size_hint=(1, 1))
-    
-            layout = BoxLayout(
-                orientation='vertical',
-                padding=(50,70,50,70),
-                spacing=20
-            )
-            TopText = Label(
-                text="Inloggen",
-                font_size=30
-            )
+        super().__init__(**kwargs)
 
-            UserNameText = Label(
-                text="Gebruikersnaam",
-                font_size=20
-            )
-            
-            self.UserNameInput = TextInput(
-                hint_text="Voer hier jouw gebruikersnaam in",
-                multiline=False
-            )
-            
-            PasswordText = Label(
-                text="Wachtwoord",
-                font_size=20
-            )
-            
-            self.PasswordInput = TextInput(
-                hint_text="Voer hier jouw wachtwoord in",
-                multiline=False,
-                password=True
-            )
+        root_layout = FloatLayout(size_hint=(1, 1))
 
-            LoginButton = Button(
-                text="Log in",
-                size_hint=(None, None),
-                size=(350, 100),
-                pos_hint={"center_x": 0.5}
-            )
+        layout = BoxLayout(
+            orientation="vertical",
+            padding=(50, 70, 50, 70),
+            spacing=20
+        )
 
-            LoginButton.bind(on_press=self.Login)
+        top_text = Label(
+            text="Inloggen",
+            font_size=30
+        )
 
-            layout.add_widget(TopText)
-            layout.add_widget(UserNameText)
-            layout.add_widget(self.UserNameInput)
-            layout.add_widget(PasswordText)
-            layout.add_widget(self.PasswordInput)
-            layout.add_widget(LoginButton)
+        username_text = Label(
+            text="Gebruikersnaam",
+            font_size=20
+        )
 
-            # Terugknop
-            terug = BackButton()
-            terug.pos_hint = {"x": 0.03, "top": 0.98}
-            terug.bind(on_press=self.goBack)
-            
-            root_layout.add_widget(layout)
-            root_layout.add_widget(terug)
-            
-            self.add_widget(root_layout)
+        self.UserNameInput = TextInput(
+            hint_text="Voer hier jouw gebruikersnaam in",
+            multiline=False
+        )
 
-    def Login(self,instance):
+        password_text = Label(
+            text="Wachtwoord",
+            font_size=20
+        )
+
+        self.PasswordInput = TextInput(
+            hint_text="Voer hier jouw wachtwoord in",
+            multiline=False,
+            password=True
+        )
+
+        login_button = Button(
+            text="Log in",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
+        )
+
+        login_button.bind(on_press=self.Login)
+
+        layout.add_widget(top_text)
+        layout.add_widget(username_text)
+        layout.add_widget(self.UserNameInput)
+        layout.add_widget(password_text)
+        layout.add_widget(self.PasswordInput)
+        layout.add_widget(login_button)
+
+        terug = BackButton()
+        terug.pos_hint = {"x": 0.03, "top": 0.98}
+        terug.bind(on_press=self.goBack)
+
+        root_layout.add_widget(layout)
+        root_layout.add_widget(terug)
+
+        self.add_widget(root_layout)
+
+    def Login(self, instance):
         print(self.UserNameInput.text)
         print(self.PasswordInput.text)
+
     def goBack(self, instance):
-        print("Create go back to start page")
+        self.manager.current = "main"
+
 
 class MainPage(Screen):
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
         layout = BoxLayout(
-            orientation='vertical',
+            orientation="vertical",
             padding=80,
             spacing=30
         )
 
-        WelkomText = Label(
+        welkom_text = Label(
             text="Welkom!",
             font_size=30,
             pos_hint={"center_x": 0.5}
         )
 
-        StartButton = Button(
-            text = "Start",
-            size_hint = (None, None),
-            size = (350,100),
-            pos_hint={
-                "center_x": 0.5
-            }
-        )
-        BadgesButton = Button(
-            text = "Badges",
-            size_hint = (None, None),
-            size = (350,100),
-            pos_hint={
-                "center_x": 0.5
-            }
+        start_button = Button(
+            text="Start",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
         )
 
-        SettingsButton = Button(
-            text = "Instellingen",
-            size_hint = (None, None),
-            size = (350,100),
-            pos_hint={
-                "center_x": 0.5
-            }
+        badges_button = Button(
+            text="Badges",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
         )
 
-        layout.add_widget(WelkomText)
-        layout.add_widget(StartButton)
-        layout.add_widget(BadgesButton)
-        layout.add_widget(SettingsButton)
+        settings_button = Button(
+            text="Instellingen",
+            size_hint=(None, None),
+            size=(350, 100),
+            pos_hint={"center_x": 0.5}
+        )
+
+        layout.add_widget(welkom_text)
+        layout.add_widget(start_button)
+        layout.add_widget(badges_button)
+        layout.add_widget(settings_button)
+
         self.add_widget(layout)
-        
-        StartButton.bind(on_press=self.GoToSelect)
-        BadgesButton.bind(on_press=self.GoToBadges)
-        SettingsButton.bind(on_press=self.GoToSettings)
+
+        start_button.bind(on_press=self.GoToSelect)
+        badges_button.bind(on_press=self.GoToBadges)
+        settings_button.bind(on_press=self.GoToSettings)
 
     def GoToSelect(self, instance):
         self.manager.current = "select"
+
     def GoToBadges(self, instance):
-         self.manager.current = "badge"
-    def GoToSettings(self,instance):
+        self.manager.current = "badge"
+
+    def GoToSettings(self, instance):
         self.manager.current = "settings"
 
+
 class SelectPage(Screen):
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        # Root FloatLayout zodat de terugknop vrij linksboven kan zweven
         root_layout = FloatLayout(size_hint=(1, 1))
 
         layout = BoxLayout(
-            orientation='vertical',
+            orientation="vertical",
             padding=80,
             spacing=30
         )
 
-        SelectText = Label(
+        select_text = Label(
             text="Selecteer een oefening",
             font_size=30,
             pos_hint={"center_x": 0.5}
         )
-        Oefening1 = OefeningButton(
+
+        oefening1 = OefeningButton(
             image_source="Images/Pushup.png",
             title="Push up"
         )
-        Oefening2 = OefeningButton(
+
+        oefening2 = OefeningButton(
             image_source="Images/Test.jpg",
             title="Oefening 2 naam"
         )
-        Oefening3 = OefeningButton(
+
+        oefening3 = OefeningButton(
             image_source="Images/Test.jpg",
-            title="oefening 3 naam"
+            title="Oefening 3 naam"
         )
 
-        Oefening1.bind(on_press=self.Oefening1)
-        Oefening2.bind(on_press=self.Oefening2)
-        Oefening3.bind(on_press=self.Oefening3)
-        
+        oefening1.bind(on_press=self.Oefening1)
+        oefening2.bind(on_press=self.Oefening2)
+        oefening3.bind(on_press=self.Oefening3)
 
+        layout.add_widget(select_text)
+        layout.add_widget(oefening1)
+        layout.add_widget(oefening2)
+        layout.add_widget(oefening3)
 
-        layout.add_widget(SelectText)
-        layout.add_widget(Oefening1)
-        layout.add_widget(Oefening2)
-        layout.add_widget(Oefening3)
-
-        # Terugknop linksboven plaatsen
         terug = BackButton()
         terug.pos_hint = {"x": 0.03, "top": 0.98}
         terug.bind(on_press=self.goBack)
-                
+
         root_layout.add_widget(layout)
         root_layout.add_widget(terug)
+
         self.add_widget(root_layout)
 
     def Oefening1(self, instance):
@@ -726,21 +710,15 @@ class SelectPage(Screen):
         Window.maximize()
         self.manager.current = "train"
 
-    def Oefening2(self,instance):
-            self.manager.current = "train"
+    def Oefening2(self, instance):
+        self.manager.current = "train"
 
-    def Oefening3(self,instance):
-            self.manager.current = "train"
+    def Oefening3(self, instance):
+        self.manager.current = "train"
 
-    def goBack(self,instance):
-                self.manager.current = "main"
-PUNTEN = {
-    "correct": 20,
-    "incorrect": 0,
-    "bonus": 5
-}
+    def goBack(self, instance):
+        self.manager.current = "main"
 
-STREAK_START = 3
 
 class Sessie(EventDispatcher):
 
@@ -749,13 +727,11 @@ class Sessie(EventDispatcher):
     doel = NumericProperty(20)
     punten = NumericProperty(0)
     streak = NumericProperty(0)
-
     laatste_fout = StringProperty("")
     fouten = DictProperty({})
     klaar = BooleanProperty(False)
 
     def herhaling(self, uitkomst, fout=None):
-
         if self.klaar:
             return
 
@@ -763,7 +739,6 @@ class Sessie(EventDispatcher):
             return
 
         if uitkomst == "correct":
-
             self.goedgekeurd += 1
             self.streak += 1
 
@@ -778,29 +753,28 @@ class Sessie(EventDispatcher):
                 self.klaar = True
 
         elif uitkomst == "incorrect":
-
             self.feedback += 1
             self.streak = 0
 
-            if fout is not None:
+            if fout:
                 self.laatste_fout = fout
+                self.fouten[fout] = self.fouten.get(fout, 0) + 1
 
-                self.fouten[fout] = (
-                    self.fouten.get(fout, 0) + 1
-                )
 
 class TrainingPage(Screen):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
         self.sessie = Sessie()
         self.pushup_page = None
+
         self.stack = FloatLayout()
+        self.add_widget(self.stack)
 
         self.top_section = Section(
             bg_color=(0.15, 0.15, 0.2, 1),
             size_hint=(1, 1),
-            pos_hint={"x": 0, "y": 0},
             orientation="vertical"
         )
 
@@ -822,27 +796,16 @@ class TrainingPage(Screen):
             pos_hint={"x": 0.01, "top": 0.98}
         )
 
-        self.back_button.bind(
-            on_press=self.go_Back
-        )
-
+        self.back_button.bind(on_press=self.go_Back)
         self.stack.add_widget(self.back_button)
 
-        self.add_widget(self.stack)
-
         self.bottom_container = FloatLayout()
-
-        self.bottom_section.add_widget(
-            self.bottom_container
-        )
+        self.bottom_section.add_widget(self.bottom_container)
 
         self.progress_bar_grey = Section(
             bg_color=(0.827, 0.855, 0.851, 1),
             size_hint=(0.4, 0.2),
-            pos_hint={
-                "center_y": 0.5,
-                "center_x": 0.25
-            },
+            pos_hint={"center_y": 0.5, "center_x": 0.25},
             orientation="horizontal"
         )
 
@@ -852,64 +815,33 @@ class TrainingPage(Screen):
             width=0
         )
 
-        self.progress_bar_grey.add_widget(
-            self.progress_bar_green
-        )
+        self.progress_bar_grey.add_widget(self.progress_bar_green)
+        self.bottom_container.add_widget(self.progress_bar_grey)
 
         self.progress_bar_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={
-                "center_y": 0.5,
-                "center_x": 0.50
-            }
+            pos_hint={"center_y": 0.5, "center_x": 0.50}
         )
 
-        self.feedback_counter = Label(
+        self.exercise_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={"center_y": 0.2, "center_x": 0.25},
-            font_size="11sp",
-        )
-
-        self.exorcise_counter = Label(
-            size_hint=(0.15, 0.2),
-            pos_hint={
-                "center_y": 0.5,
-                "center_x": 0.7
-            }
+            pos_hint={"center_y": 0.5, "center_x": 0.7}
         )
 
         self.point_counter = Label(
             size_hint=(0.15, 0.2),
-            pos_hint={
-                "center_y": 0.5,
-                "center_x": 0.9
-            }
+            pos_hint={"center_y": 0.5, "center_x": 0.9}
         )
 
-        self.bottom_container.add_widget(
-            self.progress_bar_grey
-        )
-
-        self.bottom_container.add_widget(
-            self.progress_bar_counter
-        )
-
-        self.bottom_container.add_widget(
-            self.feedback_counter
-        )
-
-        self.bottom_container.add_widget(
-            self.exorcise_counter
-        )
-
-        self.bottom_container.add_widget(
-            self.point_counter
-        )
+        self.bottom_container.add_widget(self.progress_bar_counter)
+        self.bottom_container.add_widget(self.exercise_counter)
+        self.bottom_container.add_widget(self.point_counter)
 
         self.sessie.bind(
             goedgekeurd=self.update_counter,
             doel=self.update_counter,
-            punten=self.update_points
+            punten=self.update_points,
+            feedback=self.update_feedback
         )
 
         self.sessie.bind(
@@ -917,124 +849,23 @@ class TrainingPage(Screen):
             doel=self.update_bar
         )
 
-        self.sessie.bind(
-            klaar=self.show_summary
-        )
+        self.sessie.bind(klaar=self.show_summary)
 
-        self.progress_bar_grey.bind(
-            width=self.update_bar
-        )
+        self.progress_bar_grey.bind(width=self.update_bar)
 
         self.update_counter()
         self.update_points()
-        self.update_bar()
-
-        self.start_pushup_page()
         self.update_feedback()
-        self.update_counter()
-        self.update_points()
         self.update_bar()
-
 
     def start_pushup_page(self):
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
         self.pushup_page = PushupPage()
         self.pushup_page.sessie = self.sessie
 
-        self.bottom_section.opacity = 1
-        self.bottom_section.disabled = False
-
-        self.update_bar()
-
-        self.pushup_page.on_start = lambda: (
-            setattr(self.bottom_section, "opacity", 1),
-            setattr(self.bottom_section, "disabled", False)
-        )
-
         self.top_section.add_widget(self.pushup_page)
-
-    def update_bar(self, *args):
-        s = self.sessie
-
-        voortgang = (
-            min(1, s.goedgekeurd / s.doel)
-            if s.doel else 0
-        )
-
-        self.progress_bar_green.width = (
-            self.progress_bar_grey.width * voortgang
-        )
-
-        self.progress_bar_counter.text = (
-            f"{int(voortgang * 100)}%"
-        )
-
-    def update_feedback(self, *args):
-        self.feedback_counter.text = (
-            f"{self.sessie.feedback}x feedback"
-        )
-
-    def update_counter(self, *args):
-        s = self.sessie
-
-        self.exorcise_counter.text = (
-            f"{s.goedgekeurd}/{s.doel}"
-        )
-
-    def update_points(self, *args):
-        self.point_counter.text = (
-            f"{self.sessie.punten} pt"
-        )
-
-
-    def show_summary(self, *args):
-
-        if not self.sessie.klaar:
-            return
-
-        if self.pushup_page is not None:
-            self.pushup_page.stop_camera()
-
-        self.top_section.clear_widgets()
-        self.bottom_section.opacity = 0
-        self.bottom_section.disabled = True
-
-        summary_layout = BoxLayout(
-            orientation="vertical",
-            padding=30,
-            spacing=20
-        )
-
-        title = Label(
-            text="Training voltooid!",
-            font_size=32
-        )
-
-        reps = Label(
-            text=f"Correcte push-ups: {self.sessie.goedgekeurd}"
-        )
-
-        feedback = Label(
-            text=f"Keer feedback gekregen: {self.sessie.feedback}"
-        )
-
-        points = Label(
-            text=f"Behaalde punten: {self.sessie.punten}"
-        )
-
-        summary_layout.add_widget(title)
-        summary_layout.add_widget(reps)
-        summary_layout.add_widget(feedback)
-        summary_layout.add_widget(points)
-
-        self.top_section.add_widget(summary_layout)
-
-
-    def go_Back(self, instance):
-        if self.pushup_page is not None:
-            self.pushup_page.stop_camera()
-
-        self.top_section.clear_widgets()
-        self.manager.current = "select"
 
     def nieuwe_training(self, *args):
         if self.pushup_page is not None:
@@ -1061,12 +892,95 @@ class TrainingPage(Screen):
         self.bottom_section.opacity = 1
         self.bottom_section.disabled = False
 
-        self.start_pushup_page()
-
-        self.update_feedback()
         self.update_counter()
         self.update_points()
+        self.update_feedback()
         self.update_bar()
+
+        self.start_pushup_page()
+
+    def show_summary(self, instance, value):
+        if not value:
+            return
+
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
+        self.top_section.clear_widgets()
+
+        self.bottom_section.opacity = 0
+        self.bottom_section.disabled = True
+
+        summary_layout = BoxLayout(
+            orientation="vertical",
+            spacing=dp(20),
+            padding=dp(30)
+        )
+
+        title = Label(
+            text="Training voltooid!",
+            font_size=dp(32)
+        )
+
+        reps = Label(
+            text=f"Correcte push-ups: {self.sessie.goedgekeurd}",
+            font_size=dp(20)
+        )
+
+        feedback = Label(
+            text=f"Keer feedback gekregen: {self.sessie.feedback}",
+            font_size=dp(20)
+        )
+
+        points = Label(
+            text=f"Behaalde punten: {self.sessie.punten}",
+            font_size=dp(20)
+        )
+
+        summary_layout.add_widget(title)
+        summary_layout.add_widget(reps)
+        summary_layout.add_widget(feedback)
+        summary_layout.add_widget(points)
+
+        self.top_section.add_widget(summary_layout)
+
+    def go_Back(self, instance):
+        if self.pushup_page is not None:
+            self.pushup_page.stop_camera()
+
+        self.manager.current = "select"
+
+    def update_bar(self, *args):
+        if not hasattr(self, "progress_bar_grey"):
+            return
+
+        voortgang = (
+            min(1, self.sessie.goedgekeurd / self.sessie.doel)
+            if self.sessie.doel else 0
+        )
+
+        self.progress_bar_green.width = (
+            self.progress_bar_grey.width * voortgang
+        )
+
+        self.progress_bar_counter.text = f"{int(voortgang * 100)}%"
+
+    def update_counter(self, *args):
+        if not hasattr(self, "exercise_counter"):
+            return
+
+        self.exercise_counter.text = (
+            f"{self.sessie.goedgekeurd}/{self.sessie.doel}"
+        )
+
+    def update_points(self, *args):
+        if not hasattr(self, "point_counter"):
+            return
+
+        self.point_counter.text = f"{self.sessie.punten} pt"
+
+    def update_feedback(self, *args):
+        pass
 
     def on_leave(self, *args):
         if self.pushup_page is not None:
@@ -1075,8 +989,8 @@ class TrainingPage(Screen):
         Window.restore()
         Window.size = (300, 600)
 
+
 class BadgesPage(Screen):
-    """Eenvoudige badgepagina; de bestaande badge-widgets kunnen hier later in."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -1094,7 +1008,6 @@ class BadgesPage(Screen):
             height=dp(50)
         )
 
-        # Placeholder totdat de badgegegevens aan de database gekoppeld zijn.
         description = Label(
             text="Hier komen de behaalde badges te staan.",
             halign="center",
@@ -1106,21 +1019,26 @@ class BadgesPage(Screen):
             size_hint_y=None,
             height=dp(45)
         )
+
         back_button.bind(on_release=self.goBack)
 
         layout.add_widget(title)
         layout.add_widget(description)
         layout.add_widget(back_button)
+
         self.add_widget(layout)
 
     def goBack(self, instance):
         self.manager.current = "main"
 
+
 class SettingsPage(Screen):
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
         root_layout = FloatLayout()
+
         layout = BoxLayout(
             orientation="vertical",
             padding=dp(30),
@@ -1134,6 +1052,7 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(45)
         )
+
         layout.add_widget(title)
 
         feedback_title = Label(
@@ -1143,6 +1062,7 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(30)
         )
+
         layout.add_widget(feedback_title)
 
         audio_layout = BoxLayout(
@@ -1150,12 +1070,15 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(40)
         )
+
         audio_layout.add_widget(Label(text="Audio"))
+
         self.audio_switch = Switch(
             active=False,
             size_hint=(None, None),
             size=(dp(50), dp(30))
         )
+
         audio_layout.add_widget(self.audio_switch)
         layout.add_widget(audio_layout)
 
@@ -1164,16 +1087,18 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(40)
         )
+
         text_layout.add_widget(Label(text="Tekst"))
+
         self.text_switch = Switch(
             active=False,
             size_hint=(None, None),
             size=(dp(50), dp(30))
         )
+
         text_layout.add_widget(self.text_switch)
         layout.add_widget(text_layout)
 
-        # Duw de actieknoppen naar de onderkant van de pagina.
         layout.add_widget(Widget())
 
         logout_button = Button(
@@ -1181,6 +1106,7 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(40)
         )
+
         logout_button.bind(on_release=self.logout)
         layout.add_widget(logout_button)
 
@@ -1189,6 +1115,7 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(40)
         )
+
         reset_button.bind(on_release=self.reset_progress)
         layout.add_widget(reset_button)
 
@@ -1197,6 +1124,7 @@ class SettingsPage(Screen):
             size_hint_y=None,
             height=dp(40)
         )
+
         delete_button.bind(on_release=self.delete_account)
         layout.add_widget(delete_button)
 
@@ -1206,6 +1134,7 @@ class SettingsPage(Screen):
 
         root_layout.add_widget(layout)
         root_layout.add_widget(back_button)
+
         self.add_widget(root_layout)
 
     def logout(self, instance):
@@ -1220,10 +1149,11 @@ class SettingsPage(Screen):
     def goBack(self, instance):
         self.manager.current = "main"
 
+
 class Myapp(App):
+
     def build(self):
         self.title = "App"
-
         Window.size = (300, 600)
 
         init_database()
@@ -1241,5 +1171,13 @@ class Myapp(App):
         manager.current = "main"
 
         return manager
+
+    def on_stop(self):
+        if self.root:
+            training_page = self.root.get_screen("train")
+
+            if training_page.pushup_page is not None:
+                training_page.pushup_page.stop_camera()
+
 
 Myapp().run()

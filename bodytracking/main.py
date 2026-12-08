@@ -106,7 +106,6 @@ class MainLayout(BoxLayout):
 
         self.update_scherm()
 
-    # Werkt de hele onderbalk bij: indeling, voortgangsbalk, teller en punten.
     def update_scherm(self, *args):
         s = self.sessie
         breedte = self.bottom_section.width
@@ -133,7 +132,6 @@ class MainLayout(BoxLayout):
         self.exorcise_counter.text = f"{s.goedgekeurd}/{s.doel}"
         self.point_counter.text = f"{s.punten} pt"
 
-    # Wordt aangeroepen als sessie.klaar verandert. Alleen bij True tonen we het eindscherm.
     def show_summary(self, instance, waarde):
         if not waarde:
             return
@@ -190,7 +188,6 @@ class MainLayout(BoxLayout):
         self.pushup_page.sessie = s
         self.top_section.add_widget(self.pushup_page)
 
-
 class MyApp(App):
     def build(self):
         self.title = "Forma Pushup"
@@ -199,7 +196,6 @@ class MyApp(App):
 
     def on_stop(self):
         self.root.pushup_page.stop_camera()
-
 
 if __name__ == "__main__":
     MyApp().run()
