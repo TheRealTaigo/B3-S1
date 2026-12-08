@@ -38,7 +38,7 @@ class PushupPage(BoxLayout):
 
     def __init__(self, **kwargs):
         super().__init__(orientation="vertical", **kwargs)
-
+        self.on_start = None
         self.sessie = None
 
         self.bezig = False
@@ -83,6 +83,8 @@ class PushupPage(BoxLayout):
 
     def show_camera(self, animation, widget):
         self.clear_widgets()
+        if self.on_start is not None:
+            self.on_start()
 
         self.camera_layout.opacity = 0
         self.add_widget(self.camera_layout)
