@@ -963,14 +963,6 @@ class TrainingPage(Screen):
 
         self.pushup_page.sessie = self.sessie
 
-        if self.bottom_section.parent is not None:
-            self.stack.remove_widget(self.bottom_section)
-
-        self.pushup_page.on_start = lambda: (
-            setattr(self.bottom_section, "opacity", 1),
-            setattr(self.bottom_section, "disabled", False)
-        )
-
         self.top_section.add_widget(
             self.pushup_page
         )
