@@ -1111,6 +1111,35 @@ class BadgesPage(Screen):
             height=dp(50)
         )
 
+        # Badge 1
+        badge1 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5}
+        )
+
+        badge1.badge_name = "Eerste stappen"
+        badge1.badge_description = "Je hebt je eerste stappen gezet!"
+        badge1.badge_percentage = 80
+
+        # Badge 2
+        badge2 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5}
+        )
+
+        badge2.badge_name = "Verzamelaar"
+        badge2.badge_description = "Verzamel 50 verschillende badges."
+        badge2.badge_percentage = 40
+
+        # Badge 3
+        badge3 = BadgeButton(
+            image_source="Images/Test.jpg",
+            title="Test",
+            pos_hint={"center_x": 0.5},
+        )
+
         # Placeholder totdat de badgegegevens aan de database gekoppeld zijn.
         description = Label(
             text="Hier komen de behaalde badges te staan.",
@@ -1123,15 +1152,52 @@ class BadgesPage(Screen):
             size_hint_y=None,
             height=dp(45)
         )
+
+        badge3.badge_name = "Expert"
+        badge3.badge_description = "Voltooi alle beschikbare opdrachten."
+        badge3.badge_percentage = 100
+
+        # Koppel de buttons aan de click-functie
+        badge1.bind(on_release=self.Buttonclick)
+        badge2.bind(on_release=self.Buttonclick)
+        badge3.bind(on_release=self.Buttonclick)
+
+        # Badge row
+        badgeRow1 = BadgeRow(
+            badge1=badge1,
+            badge2=badge2,
+            badge3=badge3
+        )
+
+        # Eenmalig de beschrijving aanmaken
+        self.Badgedescriptie = BadgeDescription(
+            badge_name="Selecteer een badge",
+            description="Klik op een badge om de beschrijving te bekijken.",
+            progress=0
+        )
+
+        
+
         back_button.bind(on_release=self.goBack)
 
+        
         layout.add_widget(title)
-        layout.add_widget(description)
+        layout.add_widget(badgeRow1)
+        layout.add_widget(self.Badgedescriptie)
         layout.add_widget(back_button)
         self.add_widget(layout)
 
     def goBack(self, instance):
         self.manager.current = "main"
+
+    # Wordt uitgevoerd wanneer een badge wordt aangeklikt
+    def Buttonclick(self, badge_button):
+
+        self.Badgedescriptie.update_badge(
+            badge_name=badge_button.badge_name,
+            description=badge_button.badge_description,
+            progress=badge_button.badge_percentage
+        )
 
 class SettingsPage(Screen):
     def __init__(self, **kwargs):
